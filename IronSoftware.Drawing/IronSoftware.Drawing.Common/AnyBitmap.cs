@@ -3589,10 +3589,18 @@ namespace IronSoftware.Drawing
 
             // If resolutions are null due to damaged files, return the default value of 96
             value = tiff.GetField(TiffTag.XRESOLUTION);
-            double horizontalResolution = Math.Floor(value?.FirstOrDefault().ToDouble() ?? 96);
+            double? xResolution = value?.FirstOrDefault().ToDouble();
 
             value = tiff.GetField(TiffTag.YRESOLUTION);
-            double verticalResolution = Math.Floor(value?.FirstOrDefault().ToDouble() ?? 96);
+            double? yResolution = value?.FirstOrDefault().ToDouble();
+
+            // XResolution/YResolution are per ResolutionUnit: convert centimetres to inches (the multi-frame
+            // writer stores pixels-per-metre sources per centimetre). Round to the nearest DPI, because the
+            // rational values are rarely exact (96 DPI is stored as 37.795 per cm).
+            value = tiff.GetField(TiffTag.RESOLUTIONUNIT);
+            double toInch = value != null && (ResUnit)value[0].ToInt() == ResUnit.CENTIMETER ? 2.54 : 1;
+            double horizontalResolution = xResolution is > 0 ? Math.Round(xResolution.Value * toInch, MidpointRounding.AwayFromZero) : 96;
+            double verticalResolution = yResolution is > 0 ? Math.Round(yResolution.Value * toInch, MidpointRounding.AwayFromZero) : 96;
 
             if (index == 0)
             {

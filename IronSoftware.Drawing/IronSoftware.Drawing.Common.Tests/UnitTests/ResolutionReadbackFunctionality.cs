@@ -49,12 +49,60 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
             Assert.Equal(expectedDpi, bitmap.VerticalResolution.Value, 3);
         }
 
-        private static byte[] CreateTiff(double resolution, ResUnit unit)
+        [TheoryWithAutomaticDisplayName]
+        [InlineData(157.48, ResUnit.CENTIMETER, 400)]
+        [InlineData(37.795, ResUnit.CENTIMETER, 96)]
+        [InlineData(300.0, ResUnit.INCH, 300)]
+        public void MultiPageTiff_ResolutionUnit_IsHonoured(double resolution, ResUnit unit, double expectedDpi)
+        {
+            byte[] tiff = CreateTiff(resolution, unit, pages: 2);
+
+            var bitmap = AnyBitmap.FromBytes(tiff);
+
+            Assert.Equal(2, bitmap.FrameCount);
+            foreach (AnyBitmap frame in bitmap.GetAllFrames)
+            {
+                Assert.Equal(expectedDpi, frame.HorizontalResolution.Value, 3);
+                Assert.Equal(expectedDpi, frame.VerticalResolution.Value, 3);
+            }
+        }
+
+        [FactWithAutomaticDisplayName]
+        public void CreateMultiFrameTiff_FromPixelsPerMeterSource_ReadsBackSameDpi()
+        {
+            // A BMP stores pixels per metre (3779 = 96 DPI); the multi-frame TIFF writer stores it per centimetre.
+            byte[] bmp = new AnyBitmap(20, 10, Color.Red).ExportBytes(AnyBitmap.ImageFormat.Bmp);
+            WriteInt32LE(bmp, 38, 3779);
+            WriteInt32LE(bmp, 42, 3779);
+            using var frame = AnyBitmap.FromBytes(bmp);
+            Assert.Equal(96, frame.HorizontalResolution.Value, 3);
+
+            byte[] tiff = AnyBitmap.CreateMultiFrameTiffBytes(new[] { frame, frame });
+
+            var reloaded = AnyBitmap.FromBytes(tiff);
+            foreach (AnyBitmap page in reloaded.GetAllFrames)
+            {
+                Assert.Equal(96, page.HorizontalResolution.Value, 3);
+                Assert.Equal(96, page.VerticalResolution.Value, 3);
+            }
+        }
+
+        private static void WriteInt32LE(byte[] buffer, int offset, int value)
+        {
+            buffer[offset] = (byte)value;
+            buffer[offset + 1] = (byte)(value >> 8);
+            buffer[offset + 2] = (byte)(value >> 16);
+            buffer[offset + 3] = (byte)(value >> 24);
+        }
+
+        private static byte[] CreateTiff(double resolution, ResUnit unit, int pages = 1)
         {
             const int width = 4, height = 4;
             using var stream = new MemoryStream();
             using (Tiff tiff = Tiff.ClientOpen("in-memory", "w", stream, new TiffStream()))
             {
+                for (int page = 0; page < pages; page++)
+                {
                 tiff.SetField(TiffTag.IMAGEWIDTH, width);
                 tiff.SetField(TiffTag.IMAGELENGTH, height);
                 tiff.SetField(TiffTag.SAMPLESPERPIXEL, 3);
@@ -72,6 +120,7 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
                 }
 
                 tiff.WriteDirectory();
+                }
             }
 
             return stream.ToArray();
