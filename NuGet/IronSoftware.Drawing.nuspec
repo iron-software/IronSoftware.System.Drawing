@@ -45,6 +45,7 @@ Breaking Changes
 - .NET Framework 4.6.2+ now has its own build that no longer depends on SixLabors.ImageSharp (2.x is end-of-life and no longer receives security fixes). Images are decoded, processed and encoded with SkiaSharp 4.153.3 and BitMiracle.LibTiff.NET instead
 - On .NET Framework the implicit conversions between IronSoftware.Drawing types (AnyBitmap, Color, Point, PointF, Rectangle, RectangleF, Size, SizeF, CropRectangle) and SixLabors.ImageSharp types are no longer available. Libraries compiled against an earlier IronSoftware.System.Drawing that use those conversions must be rebuilt for .NET Framework
 - On .NET Framework, SVG loading uses Svg.Skia 5.2.3 instead of SkiaSharp.Svg 1.60 (which does not work with SkiaSharp 4); install Svg.Skia 5.x (tested with 5.2.3) to load SVG files
+- All targets: HorizontalResolution/VerticalResolution now round pixels-per-metre (PNG, BMP) and pixels-per-centimetre (TIFF) values to the nearest DPI. Previously PNG values were rounded up and multi-page TIFF values were truncated, and multi-page TIFFs ignored ResolutionUnit=cm. For example, a 72 DPI PNG (2835 px/m) now reports 72 instead of 73, and a 96 DPI multi-page TIFF stored per centimetre reports 96 instead of 37. Code that compared these values with the old results may see different numbers.
 Features
 - Added a .NET 8 target using ImageSharp 4.1.3 and Drawing 3.1.3, enabling security fixes including CVE-2026-106114.
 - Updated SixLabors.ImageSharp to 3.2.0 (Drawing 2.2.0) for .NET 6 and 4.1.3 (Drawing 3.1.3) for .NET 8. .NET Standard 2.0 stays on 2.1.13.
