@@ -28,7 +28,7 @@
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'net48'">
 		<!-- IronSoftware.Drawing.Common net462 runs on SkiaSharp 4.x; ImageSharp is referenced here only by the test helpers (Compare.cs). -->
-		<PackageReference Include="SkiaSharp" Version="4.153.1" />
+		<PackageReference Include="SkiaSharp" Version="4.153.3" />
 		<PackageReference Include="SixLabors.ImageSharp" Version="2.1.13" />
 	</ItemGroup>
 

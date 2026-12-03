@@ -352,7 +352,7 @@ namespace IronSoftware.Drawing.SkiaEngine
                 return samples;
             }
 
-            var packed = new byte[stride * height];
+            var packed = new byte[checked(stride * height)];
             for (int y = 0; y < height; y++)
             {
                 for (int x = 0; x < width; x++)
@@ -368,7 +368,7 @@ namespace IronSoftware.Drawing.SkiaEngine
         private static byte[] BuildRows(Image image, int channels, bool sixteen, int stride)
         {
             int width = image.Width, height = image.Height;
-            var raw = new byte[stride * height];
+            var raw = new byte[checked(stride * height)];
             if (sixteen)
             {
                 Rgba64[] pixels = image.GetFrameRgba64(0);
@@ -398,7 +398,7 @@ namespace IronSoftware.Drawing.SkiaEngine
         /// <summary>Adaptive filtering: per row, the filter with the smallest sum of absolute values.</summary>
         private static byte[] Filter(byte[] raw, int height, int stride, int bpp)
         {
-            var output = new byte[(stride + 1) * height];
+            var output = new byte[checked((stride + 1) * height)];
             var candidate = new byte[5][];
             for (int i = 0; i < 5; i++) candidate[i] = new byte[stride];
 
@@ -653,12 +653,17 @@ namespace IronSoftware.Drawing.SkiaEngine
 
         public OctreeQuantizer(Rgba32[] pixels, int maxColors)
         {
-            _maxColors = maxColors;
+            _maxColors = Math.Max(1, maxColors);
+            // The root is reducible too, so the tree can always shrink to the requested colour count
+            // (down to a single colour); without it, up to 8 level-1 leaves could never be merged.
+            _reducible[0] = _root;
             foreach (Rgba32 p in pixels)
             {
                 if (p.A < 128) continue;
                 Add(_root, p, 0);
-                while (_leafCount > _maxColors) Reduce();
+                while (_leafCount > _maxColors && Reduce())
+                {
+                }
             }
         }
 
@@ -715,12 +720,13 @@ namespace IronSoftware.Drawing.SkiaEngine
             Add(child, p, level + 1);
         }
 
-        private void Reduce()
+        /// <summary>Merges the deepest reducible node into one leaf. Returns false when nothing is left to merge.</summary>
+        private bool Reduce()
         {
             int level = 7;
             while (level > 0 && _reducible[level] == null) level--;
             Node node = _reducible[level];
-            if (node == null) return;
+            if (node == null || node.IsLeaf) return false;
             _reducible[level] = node.NextReducible;
 
             int removed = 0;
@@ -735,6 +741,7 @@ namespace IronSoftware.Drawing.SkiaEngine
 
             node.IsLeaf = true;
             _leafCount -= removed - 1;
+            return true;
         }
 
         private static void BuildPalette(Node node, List<Rgba32> colors)

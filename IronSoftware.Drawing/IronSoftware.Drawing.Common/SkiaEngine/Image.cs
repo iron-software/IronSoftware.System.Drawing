@@ -150,7 +150,7 @@ namespace IronSoftware.Drawing.SkiaEngine
 
         public static Image<TPixel> LoadPixelData<TPixel>(ReadOnlySpan<byte> data, int width, int height) where TPixel : unmanaged, IPixel<TPixel>
         {
-            var pixels = new TPixel[width * height];
+            TPixel[] pixels = PixelBuffer.Allocate<TPixel>(width, height);
             ReadOnlySpan<TPixel> source = MemoryMarshal.Cast<byte, TPixel>(data);
             if (source.Length < pixels.Length)
             {
@@ -171,7 +171,7 @@ namespace IronSoftware.Drawing.SkiaEngine
         private List<TPixel[]> _frames;
 
         public Image(int width, int height)
-            : this(width, height, new List<TPixel[]> { new TPixel[checked(width * height)] }, new ImageMetadata())
+            : this(width, height, new List<TPixel[]> { PixelBuffer.Allocate<TPixel>(width, height) }, new ImageMetadata())
         {
         }
 
@@ -336,7 +336,7 @@ namespace IronSoftware.Drawing.SkiaEngine
             for (int f = 0; f < _frames.Count; f++)
             {
                 TPixel[] source = _frames[f];
-                var cropped = new TPixel[rectangle.Width * rectangle.Height];
+                TPixel[] cropped = PixelBuffer.Allocate<TPixel>(rectangle.Width, rectangle.Height);
                 for (int y = 0; y < rectangle.Height; y++)
                 {
                     Array.Copy(source, ((rectangle.Y + y) * _width) + rectangle.X, cropped, y * rectangle.Width, rectangle.Width);
@@ -404,7 +404,7 @@ namespace IronSoftware.Drawing.SkiaEngine
             for (int f = 0; f < _frames.Count; f++)
             {
                 TPixel[] source = _frames[f];
-                var padded = new TPixel[width * height];
+                TPixel[] padded = PixelBuffer.Allocate<TPixel>(width, height);
                 padded.AsSpan().Fill(pad);
                 for (int y = 0; y < scaledHeight; y++)
                 {
