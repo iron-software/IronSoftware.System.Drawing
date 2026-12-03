@@ -261,6 +261,10 @@ namespace IronSoftware.Drawing.SkiaEngine
                 // LibTiff packs each pixel as ABGR in an int: little-endian bytes R, G, B, A = Rgba32 layout.
                 var pixels = new Rgba32[raster.Length];
                 MemoryMarshal.AsBytes(raster.AsSpan()).CopyTo(MemoryMarshal.AsBytes(pixels.AsSpan()));
+                if (HasUnassociatedAlpha(tiff))
+                {
+                    Unpremultiply(pixels);
+                }
 
                 if (result == null)
                 {
@@ -293,6 +297,34 @@ namespace IronSoftware.Drawing.SkiaEngine
             while (tiff.ReadDirectory());
 
             return result ?? throw new NotSupportedException("Image cannot be loaded. The TIFF contains no image pages.");
+        }
+
+        /// <summary>True when the page's extra sample is unassociated (straight) alpha.</summary>
+        private static bool HasUnassociatedAlpha(Tiff tiff)
+        {
+            FieldValue[] extra = tiff.GetField(TiffTag.EXTRASAMPLES);
+            short[] samples = extra != null && extra.Length > 1 ? extra[1].ToShortArray() : null;
+            return samples != null && samples.Length > 0 && (ExtraSample)samples[0] == ExtraSample.UNASSALPHA;
+        }
+
+        /// <summary>
+        /// LibTiff's RGBA reader premultiplies colours by unassociated alpha. ImageSharp (the other targets)
+        /// keeps the stored straight values, so divide by alpha again for partially transparent pixels.
+        /// </summary>
+        private static void Unpremultiply(Rgba32[] pixels)
+        {
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                byte a = pixels[i].A;
+                if (a == 0 || a == 255)
+                {
+                    continue;
+                }
+
+                pixels[i].R = (byte)Math.Min(255, ((pixels[i].R * 255) + (a / 2)) / a);
+                pixels[i].G = (byte)Math.Min(255, ((pixels[i].G * 255) + (a / 2)) / a);
+                pixels[i].B = (byte)Math.Min(255, ((pixels[i].B * 255) + (a / 2)) / a);
+            }
         }
     }
 }

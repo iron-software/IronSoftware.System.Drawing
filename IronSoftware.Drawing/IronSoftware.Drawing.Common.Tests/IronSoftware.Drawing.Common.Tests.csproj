@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFrameworks>net48;net80</TargetFrameworks>
+		<TargetFrameworks>net48;net481;net80</TargetFrameworks>
 		<LangVersion>latest</LangVersion>
 		<CheckEolTargetFramework>false</CheckEolTargetFramework>
 		<IsPackable>false</IsPackable>
@@ -37,8 +37,40 @@
 		<PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="2.88.7" />
 	</ItemGroup>
 
-	<ItemGroup>
+	<ItemGroup Condition="'$(TargetFramework)' != 'net481'">
 		<ProjectReference Include="..\IronSoftware.Drawing.Common\IronSoftware.Drawing.Common.csproj" />
+	</ItemGroup>
+
+	<!--
+	net481 tests Drawing's netstandard2.0 build (ImageSharp 2.1.13 and the BigTIFF guard), which still ships to
+	netstandard2.0 consumers; net48 picks the net462 build. A normal ProjectReference would resolve net462 for
+	net481 too, so reference the netstandard2.0 output directly (built first through the reference below,
+	which ReferenceOutputAssembly=false keeps out of restore) and declare its dependencies (keep these in sync
+	with the netstandard2.0 group of the Drawing csproj).
+	-->
+	<ItemGroup Condition="'$(TargetFramework)' == 'net481'">
+		<ProjectReference Include="..\IronSoftware.Drawing.Common\IronSoftware.Drawing.Common.csproj" SetTargetFramework="TargetFramework=netstandard2.0" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+		<Reference Include="IronSoftware.Drawing.Common">
+			<HintPath>..\IronSoftware.Drawing.Common\bin\$(Configuration)\netstandard2.0\IronSoftware.Drawing.Common.dll</HintPath>
+		</Reference>
+		<PackageReference Include="IronSoftware.Drawing.Abstractions" Version="2026.1.2" />
+		<PackageReference Include="BitMiracle.LibTiff.NET" Version="2.4.649" />
+		<PackageReference Include="SixLabors.ImageSharp" Version="2.1.13" />
+		<PackageReference Include="SixLabors.ImageSharp.Drawing" Version="1.0.0" />
+		<PackageReference Include="SkiaSharp.Svg" Version="1.60.0" />
+	</ItemGroup>
+
+	<!-- Version properties only; the props file's own package items target the library's TFMs. -->
+	<Import Project="..\SystemPackages.props" />
+
+	<ItemGroup Condition="'$(TargetFramework)' == 'net481'">
+		<PackageReference Include="System.Memory" Version="$(SystemMemoryVersion)" />
+		<PackageReference Include="System.Buffers" Version="$(SystemBuffersVersion)" />
+		<PackageReference Include="System.Numerics.Vectors" Version="$(SystemNumericsVectorsVersion)" />
+		<PackageReference Include="System.Runtime.CompilerServices.Unsafe" Version="$(SystemRuntimeCompilerServicesUnsafeVersion)" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<RuntimeHostConfigurationOption Include="System.Drawing.EnableUnixSupport" Value="true" />
 	</ItemGroup>
 

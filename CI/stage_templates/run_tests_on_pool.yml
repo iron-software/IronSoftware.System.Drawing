@@ -32,6 +32,15 @@ stages:
           framework: 'net48'
           architecture: ''
           buildConfiguration: $(Configuration)
+      # Windows .NET 481 x64 Tests: net481 loads the netstandard2.0 build (ImageSharp 2.1.13 + BigTIFF guard),
+      # while net48 loads the net462 (SkiaSharp) build. See IronSoftware.Drawing.Common.Tests.csproj.
+      - template: ../job_templates/test_drawing_libraries.yml
+        parameters:
+          name: UnitTest${{ parameters.OSPlatform }}net481x64
+          OSPlatform: ${{ parameters.OSPlatform }}
+          framework: 'net481'
+          architecture: ''
+          buildConfiguration: $(Configuration)
     # .NET 8.0 Tests
     - template: ../job_templates/test_drawing_libraries.yml
       parameters:
