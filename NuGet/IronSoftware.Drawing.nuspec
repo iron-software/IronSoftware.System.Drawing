@@ -48,7 +48,8 @@ Security
 - .NET Standard 2.0 / .NET Framework: AnyBitmap now rejects malformed BigTIFF files that make ImageSharp 2.1.13 loop forever (CVE-2026-106116).
 - Added ImageSharpLoader, a drop-in replacement for SixLabors.ImageSharp Image.Load that applies the same check. Use it instead of Image.Load on untrusted data.
 Dependencies
-- .NET Standard 2.0 / .NET Framework: System.Memory 4.6.3, System.Buffers 4.6.1, System.Numerics.Vectors 4.6.1 and System.Runtime.CompilerServices.Unsafe 6.1.2 are now declared dependencies. .NET Framework apps need binding redirects to System.Memory 4.0.5.0, System.Buffers 4.0.5.0, System.Numerics.Vectors 4.1.6.0 and System.Runtime.CompilerServices.Unsafe 6.0.3.0; SDK-style and PackageReference projects generate these automatically
+- .NET Standard 2.0 / .NET Framework: System.Memory 4.6.3, System.Buffers 4.6.1, System.Numerics.Vectors 4.6.1 and System.Runtime.CompilerServices.Unsafe 6.1.2 are now declared dependencies. .NET Framework apps need binding redirects to System.Memory 4.0.5.0, System.Buffers 4.0.5.0, System.Numerics.Vectors 4.1.6.0 and System.Runtime.CompilerServices.Unsafe 6.0.3.0; SDK-style and PackageReference projects generate these automatically.
+- Projects that reference System.Memory below 4.6.3 (or System.Buffers, System.Numerics.Vectors or System.Runtime.CompilerServices.Unsafe below the versions above) directly must raise those references, otherwise NuGet reports NU1605 (package downgrade).
 		</releaseNotes>
 		<copyright>Copyright © Iron Software 2022-2026</copyright>
 		<tags>Images, Bitmap, SkiaSharp, SixLabors, BitMiracle, Maui, SVG, TIFF, TIF, GIF, JPEG, PNG, Color, Rectangle, Drawing, C#, VB.NET, ASPX, create, render, generate, standard, netstandard2.0, core, netcore</tags>
