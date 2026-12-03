@@ -132,14 +132,14 @@ namespace IronSoftware.Drawing.SkiaEngine
 
         public static Rgba32[] Resize(Rgba32[] pixels, int width, int height, int newWidth, int newHeight)
         {
-            var result = new Rgba32[newWidth * newHeight];
+            Rgba32[] result = PixelBuffer.Allocate<Rgba32>(newWidth, newHeight);
             ResizeCore(pixels, result, width, height, newWidth, newHeight, SKColorType.Rgba8888, 4);
             return result;
         }
 
         public static Rgba64[] Resize(Rgba64[] pixels, int width, int height, int newWidth, int newHeight)
         {
-            var result = new Rgba64[newWidth * newHeight];
+            Rgba64[] result = PixelBuffer.Allocate<Rgba64>(newWidth, newHeight);
             ResizeCore(pixels, result, width, height, newWidth, newHeight, SKColorType.Rgba16161616, 8);
             return result;
         }

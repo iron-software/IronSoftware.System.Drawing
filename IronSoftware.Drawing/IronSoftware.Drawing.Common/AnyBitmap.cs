@@ -2932,9 +2932,9 @@ namespace IronSoftware.Drawing
                     .ToArray(), preserveOriginalFormat);
             }
 #if NETFRAMEWORK
-            catch (DllNotFoundException e) when (e.InnerException is FileNotFoundException)
+            catch (DllNotFoundException e) when (e.Message.StartsWith(SvgSkiaInstallMessage, StringComparison.Ordinal))
             {
-                // Svg.Skia is not installed; DecodeSVG's message already says so.
+                // Svg.Skia is missing or an incompatible version; DecodeSVG's message already says so.
                 throw;
             }
 #endif
@@ -2950,6 +2950,10 @@ namespace IronSoftware.Drawing
             }
         }
 
+#if NETFRAMEWORK
+        private const string SvgSkiaInstallMessage = "Please install Svg.Skia 5.x (tested with 5.2.3) from NuGet to load SVG images on .NET Framework.";
+#endif
+
         private static SKBitmap DecodeSVG(string strInput)
         {
             try
@@ -2964,7 +2968,12 @@ namespace IronSoftware.Drawing
 #if NETFRAMEWORK
             catch (FileNotFoundException e) when (e.FileName?.StartsWith("Svg.", StringComparison.OrdinalIgnoreCase) == true)
             {
-                throw new DllNotFoundException("Please install Svg.Skia from NuGet to load SVG images on .NET Framework.", e);
+                throw new DllNotFoundException(SvgSkiaInstallMessage + " Svg.Skia is not installed.", e);
+            }
+            catch (Exception e) when ((e is MissingMemberException || e is TypeLoadException) && e.Message.IndexOf("Svg.", StringComparison.Ordinal) >= 0)
+            {
+                // A different Svg.Skia major than the one this build was compiled against.
+                throw new DllNotFoundException(SvgSkiaInstallMessage + " The installed Svg.Skia version is not compatible.", e);
             }
 #endif
             catch (Exception e)
@@ -3476,16 +3485,17 @@ namespace IronSoftware.Drawing
             switch (resolutionUnit)
             {
                 case EnginePixelResolutionUnit.PixelsPerMeter:
-                    // Convert metadata of the resolution unit to pixel per inch to match the conversion below of 1 meter = 37.3701 inches
+                    // Convert to pixels per inch (1 metre = 39.3701 inches). Round to the nearest DPI: files store whole
+                    // pixels per metre, so 72 DPI is written as 2835 (72.009) and 300 DPI as 11811 (299.9994).
                     img.Metadata.ResolutionUnits = EnginePixelResolutionUnit.PixelsPerInch;
-                    img.Metadata.HorizontalResolution = Math.Ceiling(horizontal / 39.3701);
-                    img.Metadata.VerticalResolution = Math.Ceiling(vertical / 39.3701);
+                    img.Metadata.HorizontalResolution = Math.Round(horizontal / 39.3701, MidpointRounding.AwayFromZero);
+                    img.Metadata.VerticalResolution = Math.Round(vertical / 39.3701, MidpointRounding.AwayFromZero);
                     break;
                 case EnginePixelResolutionUnit.PixelsPerCentimeter:
                     // Convert metadata of the resolution unit to pixel per inch to match the conversion below of 1 inch = 2.54 centimeters
                     img.Metadata.ResolutionUnits = EnginePixelResolutionUnit.PixelsPerInch;
-                    img.Metadata.HorizontalResolution = Math.Ceiling(horizontal * 2.54);
-                    img.Metadata.VerticalResolution = Math.Ceiling(vertical * 2.54);
+                    img.Metadata.HorizontalResolution = Math.Round(horizontal * 2.54, MidpointRounding.AwayFromZero);
+                    img.Metadata.VerticalResolution = Math.Round(vertical * 2.54, MidpointRounding.AwayFromZero);
                     break;
                 default:
                     // No changes required due to teh metadata are accurate already

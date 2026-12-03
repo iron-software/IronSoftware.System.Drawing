@@ -30,6 +30,8 @@ namespace IronSoftware.Drawing.SkiaEngine
 
             int width = codec.Info.Width;
             int height = codec.Info.Height;
+            // 8 bytes per pixel covers the 16-bit decode path; reject before any native decode.
+            PixelBuffer.Validate(width, height, 8);
             bool animated = format is GifFormat or WebpFormat;
             int frameCount = animated ? Math.Max(1, codec.FrameCount) : 1;
             SKCodecFrameInfo[] frameInfo = animated && codec.FrameCount > 0 ? codec.FrameInfo : Array.Empty<SKCodecFrameInfo>();
@@ -123,7 +125,7 @@ namespace IronSoftware.Drawing.SkiaEngine
             var frames = new List<T[]>(frameCount);
             for (int i = 0; i < frameCount; i++)
             {
-                var pixels = new T[width * height];
+                T[] pixels = PixelBuffer.Allocate<T>(width, height);
                 int required = i < frameInfo.Length ? frameInfo[i].RequiredFrame : -1;
                 if (required >= 0 && required < frames.Count)
                 {
@@ -250,14 +252,14 @@ namespace IronSoftware.Drawing.SkiaEngine
 
                 int width = tiff.GetField(TiffTag.IMAGEWIDTH)[0].ToInt();
                 int height = tiff.GetField(TiffTag.IMAGELENGTH)[0].ToInt();
-                var raster = new int[width * height];
+                int[] raster = PixelBuffer.Allocate<int>(width, height);
                 if (!tiff.ReadRGBAImageOriented(width, height, raster, Orientation.TOPLEFT))
                 {
                     throw new NotSupportedException("Image cannot be loaded. The TIFF page could not be decoded.");
                 }
 
                 // LibTiff packs each pixel as ABGR in an int: little-endian bytes R, G, B, A = Rgba32 layout.
-                var pixels = new Rgba32[width * height];
+                var pixels = new Rgba32[raster.Length];
                 MemoryMarshal.AsBytes(raster.AsSpan()).CopyTo(MemoryMarshal.AsBytes(pixels.AsSpan()));
 
                 if (result == null)
