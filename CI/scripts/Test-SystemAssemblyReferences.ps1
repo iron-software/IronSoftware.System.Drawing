@@ -72,7 +72,9 @@ function Get-AssemblyVersion([string] $path) {
 function Get-PackageAssemblyVersion([string] $id, [string] $version, [string] $assemblyName) {
     $packageDir = Join-Path $PackagesRoot (Join-Path $id.ToLowerInvariant() $version.ToLowerInvariant())
     if (-not (Test-Path $packageDir)) {
-        throw "Package $id $version is not in '$PackagesRoot'. Restore the solution before running this check."
+        # On a clean agent only the version the build restored is in the packages folder, so a declared
+        # version that is missing usually means the nuspec and the compile reference disagree.
+        return $null
     }
     $versions = foreach ($lib in 'net462', 'net461', 'net46', 'net45', 'netstandard2.0') {
         $dll = Join-Path $packageDir "lib/$lib/$assemblyName.dll"
@@ -108,15 +110,16 @@ foreach ($group in $nuspec.SelectNodes("//*[local-name()='dependencies']/*[local
     }
 
     $dlls = foreach ($file in $files) {
-        $target = $file.GetAttribute('target') -replace '/', '\'
-        if ($target.TrimEnd('\') -ne "lib\$tfm") { continue }
-        $src = $file.GetAttribute('src') -replace '/', '\'
-        $relative = $src -replace '^.*?\\bin\\\$configuration\$\\', ''
+        # Compare and join with '/', which works on Windows, Linux and macOS agents.
+        $target = $file.GetAttribute('target') -replace '\\', '/'
+        if ($target.TrimEnd('/') -ne "lib/$tfm") { continue }
+        $src = $file.GetAttribute('src') -replace '\\', '/'
+        $relative = $src -replace '^.*?/bin/\$configuration\$/', ''
         Get-ChildItem -Path (Join-Path $BinRoot $relative) -ErrorAction SilentlyContinue |
             Where-Object { $_.Extension -eq '.dll' }
     }
     if (-not $dlls) {
-        $failures.Add("[$tfm] No DLLs found under '$BinRoot' for the nuspec lib\$tfm entries. Build before running this check.")
+        $failures.Add("[$tfm] No DLLs found under '$BinRoot' for the nuspec lib/$tfm entries. Build before running this check.")
         continue
     }
 
@@ -130,6 +133,10 @@ foreach ($group in $nuspec.SelectNodes("//*[local-name()='dependencies']/*[local
             }
             $packageVersion = $declared[$ref.Name]
             $provided = Get-PackageAssemblyVersion $ref.Name $packageVersion $ref.Name
+            if ($null -eq $provided) {
+                $failures.Add("[$tfm] The nuspec declares $($ref.Name) $packageVersion, but that version is not restored in '$PackagesRoot'. $($dll.Name) was probably compiled against a different version: check IronSoftware.Drawing/SystemPackages.props against the nuspec.")
+                continue
+            }
             $status = if ($ref.Version -gt $provided) { 'FAIL' } else { 'ok' }
             Write-Host ("[{0}] {1}: {2} {3} -> declared package {4} provides {5}  {6}" -f $tfm, $dll.Name, $ref.Name, $ref.Version, $packageVersion, $provided, $status)
             if ($status -eq 'FAIL') {
