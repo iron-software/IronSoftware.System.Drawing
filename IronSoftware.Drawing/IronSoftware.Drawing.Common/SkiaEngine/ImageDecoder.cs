@@ -30,8 +30,6 @@ namespace IronSoftware.Drawing.SkiaEngine
 
             int width = codec.Info.Width;
             int height = codec.Info.Height;
-            // 8 bytes per pixel covers the 16-bit decode path; reject before any native decode.
-            PixelBuffer.Validate(width, height, 8);
             bool animated = format is GifFormat or WebpFormat;
             int frameCount = animated ? Math.Max(1, codec.FrameCount) : 1;
             SKCodecFrameInfo[] frameInfo = animated && codec.FrameCount > 0 ? codec.FrameInfo : Array.Empty<SKCodecFrameInfo>();
@@ -61,6 +59,9 @@ namespace IronSoftware.Drawing.SkiaEngine
 
             PixelKind kind = ChoosePixelKind(format, header);
             bool sixteenBit = kind is PixelKind.L16 or PixelKind.La32 or PixelKind.Rgb48 or PixelKind.Rgba64;
+
+            // Reject oversized images before any native decode, using the size of the buffer that will be decoded into.
+            PixelBuffer.Validate(width, height, sixteenBit ? 8 : 4);
 
             if (sixteenBit)
             {

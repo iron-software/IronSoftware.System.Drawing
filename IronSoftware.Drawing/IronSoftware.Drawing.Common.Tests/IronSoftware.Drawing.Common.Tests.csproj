@@ -33,8 +33,8 @@
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(TargetFramework)' != 'net48'">
-		<PackageReference Include="SkiaSharp" Version="2.88.7" />
-		<PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="2.88.7" />
+		<PackageReference Include="SkiaSharp" Version="$(LegacySkiaSharpVersion)" />
+		<PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="$(LegacySkiaSharpVersion)" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(TargetFramework)' != 'net481'">
@@ -45,23 +45,24 @@
 	net481 tests Drawing's netstandard2.0 build (ImageSharp 2.1.13 and the BigTIFF guard), which still ships to
 	netstandard2.0 consumers; net48 picks the net462 build. A normal ProjectReference would resolve net462 for
 	net481 too, so reference the netstandard2.0 output directly (built first through the reference below,
-	which ReferenceOutputAssembly=false keeps out of restore) and declare its dependencies (keep these in sync
-	with the netstandard2.0 group of the Drawing csproj).
+	which ReferenceOutputAssembly=false keeps out of restore) and declare its dependencies. The versions come
+	from the same DependencyVersions.props and SystemPackages.props that the Drawing csproj uses.
 	-->
 	<ItemGroup Condition="'$(TargetFramework)' == 'net481'">
 		<ProjectReference Include="..\IronSoftware.Drawing.Common\IronSoftware.Drawing.Common.csproj" SetTargetFramework="TargetFramework=netstandard2.0" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
 		<Reference Include="IronSoftware.Drawing.Common">
 			<HintPath>..\IronSoftware.Drawing.Common\bin\$(Configuration)\netstandard2.0\IronSoftware.Drawing.Common.dll</HintPath>
 		</Reference>
-		<PackageReference Include="IronSoftware.Drawing.Abstractions" Version="2026.1.2" />
-		<PackageReference Include="BitMiracle.LibTiff.NET" Version="2.4.649" />
-		<PackageReference Include="SixLabors.ImageSharp" Version="2.1.13" />
-		<PackageReference Include="SixLabors.ImageSharp.Drawing" Version="1.0.0" />
-		<PackageReference Include="SkiaSharp.Svg" Version="1.60.0" />
+		<PackageReference Include="IronSoftware.Drawing.Abstractions" Version="$(DrawingAbstractionsVersion)" />
+		<PackageReference Include="BitMiracle.LibTiff.NET" Version="$(LibTiffVersion)" />
+		<PackageReference Include="SixLabors.ImageSharp" Version="$(NetStandardImageSharpVersion)" />
+		<PackageReference Include="SixLabors.ImageSharp.Drawing" Version="$(NetStandardImageSharpDrawingVersion)" />
+		<PackageReference Include="SkiaSharp.Svg" Version="$(SkiaSharpSvgVersion)" />
 	</ItemGroup>
 
-	<!-- Version properties only; the props file's own package items target the library's TFMs. -->
+	<!-- Version properties shared with the Drawing csproj (SystemPackages.props' own package items only target the library's TFMs). -->
 	<Import Project="..\SystemPackages.props" />
+	<Import Project="..\DependencyVersions.props" />
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'net481'">
 		<PackageReference Include="System.Memory" Version="$(SystemMemoryVersion)" />

@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Runtime.InteropServices;
 using SkiaSharp;
 
@@ -654,9 +655,14 @@ namespace IronSoftware.Drawing.SkiaEngine
         public OctreeQuantizer(Rgba32[] pixels, int maxColors)
         {
             _maxColors = Math.Max(1, maxColors);
-            // The root is reducible too, so the tree can always shrink to the requested colour count
-            // (down to a single colour); without it, up to 8 level-1 leaves could never be merged.
-            _reducible[0] = _root;
+            // Merging the root leaves a single colour, so allow it only when one colour is all that is
+            // allowed. Otherwise reduction stops at the level-1 leaves (up to 8), and Map keeps the most
+            // used of those and maps every pixel to its nearest palette colour.
+            if (_maxColors == 1)
+            {
+                _reducible[0] = _root;
+            }
+
             foreach (Rgba32 p in pixels)
             {
                 if (p.A < 128) continue;
@@ -669,8 +675,24 @@ namespace IronSoftware.Drawing.SkiaEngine
 
         public byte[] Map(Rgba32[] pixels, out Rgba32[] palette, out int transparentIndex)
         {
-            var colors = new List<Rgba32>();
-            BuildPalette(_root, colors);
+            var leaves = new List<Node>();
+            CollectLeaves(_root, leaves);
+            bool nearest = leaves.Count > _maxColors;
+            if (nearest)
+            {
+                // More level-1 leaves than allowed colours: keep the most used ones.
+                leaves = leaves.OrderByDescending(leaf => leaf.Count).Take(_maxColors).ToList();
+            }
+
+            var colors = new List<Rgba32>(leaves.Count + 1);
+            foreach (Node leaf in leaves)
+            {
+                leaf.PaletteIndex = colors.Count;
+                int count = Math.Max(1, leaf.Count);
+                colors.Add(new Rgba32((byte)(leaf.R / count), (byte)(leaf.G / count), (byte)(leaf.B / count)));
+            }
+
+            int opaqueColors = colors.Count;
             bool hasTransparency = Array.Exists(pixels, p => p.A < 128);
             transparentIndex = -1;
             if (hasTransparency || colors.Count == 0)
@@ -683,10 +705,30 @@ namespace IronSoftware.Drawing.SkiaEngine
             var indices = new byte[pixels.Length];
             for (int i = 0; i < pixels.Length; i++)
             {
-                indices[i] = pixels[i].A < 128 ? (byte)transparentIndex : (byte)Lookup(pixels[i]);
+                indices[i] = pixels[i].A < 128 ? (byte)transparentIndex
+                    : nearest ? (byte)Nearest(colors, opaqueColors, pixels[i])
+                    : (byte)Lookup(pixels[i]);
             }
 
             return indices;
+        }
+
+        private static int Nearest(List<Rgba32> colors, int count, Rgba32 p)
+        {
+            int best = 0;
+            long bestDistance = long.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                int dr = colors[i].R - p.R, dg = colors[i].G - p.G, db = colors[i].B - p.B;
+                long distance = ((long)dr * dr) + ((long)dg * dg) + ((long)db * db);
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    best = i;
+                }
+            }
+
+            return best;
         }
 
         private static int Index(Rgba32 p, int level)
@@ -744,19 +786,17 @@ namespace IronSoftware.Drawing.SkiaEngine
             return true;
         }
 
-        private static void BuildPalette(Node node, List<Rgba32> colors)
+        private static void CollectLeaves(Node node, List<Node> leaves)
         {
             if (node.IsLeaf)
             {
-                node.PaletteIndex = colors.Count;
-                int count = Math.Max(1, node.Count);
-                colors.Add(new Rgba32((byte)(node.R / count), (byte)(node.G / count), (byte)(node.B / count)));
+                leaves.Add(node);
                 return;
             }
 
             foreach (Node child in node.Children)
             {
-                if (child != null) BuildPalette(child, colors);
+                if (child != null) CollectLeaves(child, leaves);
             }
         }
 

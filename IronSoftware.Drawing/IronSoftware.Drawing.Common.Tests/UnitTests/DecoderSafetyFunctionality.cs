@@ -54,6 +54,20 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
             var reloaded = AnyBitmap.FromBytes(task.Result);
             Assert.Equal(size, reloaded.Width);
             Assert.Equal(size, reloaded.Height);
+
+            // The content must survive quantisation to the 1-bit palette: the untouched white column stays white
+            // and, where it is opaque, the untouched black column stays dark (not one flat colour).
+            Color white = reloaded.GetPixel(7, 0);
+            Assert.Equal(Color.White.ToArgb(), white.ToArgb());
+            Color left = reloaded.GetPixel(0, 0);
+            if (transparent)
+            {
+                Assert.Equal(0, left.A);
+            }
+            else
+            {
+                Assert.True(left.R < 128 && left.G < 128 && left.B < 128, $"Expected a dark pixel at (0,0), got {left}.");
+            }
         }
 
         private static byte[] BuildPng(int width, int height, byte bitDepth, byte colorType, byte[] palette, byte[] rawRows, byte[] transparency = null)
