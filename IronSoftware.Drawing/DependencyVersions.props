@@ -1,0 +1,17 @@
+<Project>
+	<!--
+	Versions of the packages IronSoftware.Drawing.Common's netstandard2.0 build depends on (plus the ones shared
+	with other targets). Imported by IronSoftware.Drawing.Common.csproj and by the test project, whose net481
+	target references the netstandard2.0 build directly and must restore exactly the same dependency set.
+	Keep the netstandard2.0 group of NuGet/IronSoftware.Drawing.nuspec in sync.
+	-->
+	<PropertyGroup>
+		<DrawingAbstractionsVersion>2026.1.2</DrawingAbstractionsVersion>
+		<LibTiffVersion>2.4.649</LibTiffVersion>
+		<NetStandardImageSharpVersion>2.1.13</NetStandardImageSharpVersion>
+		<NetStandardImageSharpDrawingVersion>1.0.0</NetStandardImageSharpDrawingVersion>
+		<!-- SkiaSharp line used by the netstandard2.0, net6.0 and net8.0 builds (net462 uses SkiaSharp 4). -->
+		<LegacySkiaSharpVersion>2.88.7</LegacySkiaSharpVersion>
+		<SkiaSharpSvgVersion>1.60.0</SkiaSharpSvgVersion>
+	</PropertyGroup>
+</Project>

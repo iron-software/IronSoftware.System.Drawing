@@ -17,6 +17,7 @@
 	</PropertyGroup>
 
 	<Import Project="..\SystemPackages.props" />
+	<Import Project="..\DependencyVersions.props" />
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|netstandard2.0|AnyCPU'">
 	  <PlatformTarget>AnyCPU</PlatformTarget>
@@ -24,9 +25,9 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-        <PackageReference Include="BitMiracle.LibTiff.NET" Version="2.4.649" />
+        <PackageReference Include="BitMiracle.LibTiff.NET" Version="$(LibTiffVersion)" />
         <PackageReference Include="Microsoft.Maui.Graphics" Version="7.0.92" />
-        <PackageReference Include="IronSoftware.Drawing.Abstractions" Version="2026.1.2" />
+        <PackageReference Include="IronSoftware.Drawing.Abstractions" Version="$(DrawingAbstractionsVersion)" />
         <PackageReference Include="System.Drawing.Common" Version="6.0.0" />
         <PackageReference Include="Microsoft.SourceLink.GitHub" Version="1.1.1" PrivateAssets="All" />
 	</ItemGroup>
@@ -64,10 +65,10 @@
 		</When>
 		<Otherwise>
 			<ItemGroup>
-				<PackageReference Include="SkiaSharp" Version="2.88.7" />
-				<PackageReference Include="SixLabors.ImageSharp" Version="2.1.13" />
-				<PackageReference Include="SixLabors.ImageSharp.Drawing" Version="1.0.0" />
-				<PackageReference Include="SkiaSharp.Svg" Version="1.60.0" />
+				<PackageReference Include="SkiaSharp" Version="$(LegacySkiaSharpVersion)" />
+				<PackageReference Include="SixLabors.ImageSharp" Version="$(NetStandardImageSharpVersion)" />
+				<PackageReference Include="SixLabors.ImageSharp.Drawing" Version="$(NetStandardImageSharpDrawingVersion)" />
+				<PackageReference Include="SkiaSharp.Svg" Version="$(SkiaSharpSvgVersion)" />
 			</ItemGroup>
 		</Otherwise>
 	</Choose>
