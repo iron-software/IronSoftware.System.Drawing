@@ -35,7 +35,8 @@ jobs:
       inputs:
         command: custom
         custom: tool
-        arguments: install --global NuGetKeyVaultSignTool
+        # Pinned so a new tool release cannot break the deploy (see the AzureSignTool note in sign_drawing_libraries_dll.yml).
+        arguments: install --global NuGetKeyVaultSignTool --version 3.2.3
     - task: PowerShell@2
       displayName: Sign IronDrawing NuGet Package with NuGetKeyVaultSignTool
       inputs:

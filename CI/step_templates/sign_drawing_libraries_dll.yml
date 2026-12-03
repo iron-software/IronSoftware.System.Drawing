@@ -10,7 +10,9 @@ steps:
   inputs:
     command: custom
     custom: tool
-    arguments: install --global AzureSignTool
+    # Pinned: AzureSignTool 8.0.0+ ships only net10.0/net11.0 tool builds, which the .NET 8 SDK above cannot
+    # install ("Settings file 'DotnetToolSettings.xml' was not found"). 7.0.1 still ships a net8.0 build.
+    arguments: install --global AzureSignTool --version 7.0.1
 - task: PowerShell@2
   displayName: 'Sign IronSoftware.Drawing.Common.dll netstandard2.0'
   inputs:
