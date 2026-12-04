@@ -135,11 +135,8 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
             byte[] bytes = CreateBigTiffWithOversizedIfdCount();
             ShouldFailFast(() => ImageSharpLoader.Load(bytes));
             ShouldFailFast(() => ImageSharpLoader.Load(new MemoryStream(bytes)));
-#if !NETFRAMEWORK
-            // The generic overloads do not exist on .NET Framework (see ImageSharpLoader).
             ShouldFailFast(() => ImageSharpLoader.Load<SixLabors.ImageSharp.PixelFormats.Rgba32>(bytes));
             ShouldFailFast(() => ImageSharpLoader.Load<SixLabors.ImageSharp.PixelFormats.Rgba32>(new MemoryStream(bytes)));
-#endif
         }
 
         [FactWithAutomaticDisplayName]
@@ -148,20 +145,27 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
             byte[] bytes = File.ReadAllBytes(GetRelativeFilePath("van-gogh-starry-night-vincent-van-gogh.jpg"));
 
             using var expected = SixLabors.ImageSharp.Image.Load<SixLabors.ImageSharp.PixelFormats.Rgba32>(bytes);
-#if NETFRAMEWORK
-            // .NET Framework has only the non-generic overloads; Load(...).CloneAs<TPixel>() is the documented replacement.
-            using var loaded = ImageSharpLoader.Load(bytes);
-            using var fromBytes = loaded.CloneAs<SixLabors.ImageSharp.PixelFormats.Rgba32>();
-#else
             using var fromBytes = ImageSharpLoader.Load<SixLabors.ImageSharp.PixelFormats.Rgba32>(bytes);
-#endif
             using var fromStream = ImageSharpLoader.Load(new MemoryStream(bytes));
+            using var typedFromStream = ImageSharpLoader.Load<SixLabors.ImageSharp.PixelFormats.Rgb24>(new MemoryStream(bytes));
 
             fromBytes.Width.Should().Be(expected.Width);
             fromBytes.Height.Should().Be(expected.Height);
             fromBytes[10, 10].Should().Be(expected[10, 10]);
             fromStream.Width.Should().Be(expected.Width);
             fromStream.Height.Should().Be(expected.Height);
+            typedFromStream.Width.Should().Be(expected.Width);
+            typedFromStream[10, 10].Should().Be(expected[10, 10].Rgb);
+        }
+
+        [FactWithAutomaticDisplayName]
+        public void ImageSharpLoader_GenericLoad_InvalidData_ThrowsImageSharpException()
+        {
+            // On .NET Framework the generic overloads call ImageSharp through reflection; callers must still get
+            // ImageSharp's own exception, not a TargetInvocationException.
+            byte[] garbage = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 };
+            Action load = () => ImageSharpLoader.Load<SixLabors.ImageSharp.PixelFormats.Rgba32>(garbage);
+            load.Should().Throw<SixLabors.ImageSharp.UnknownImageFormatException>();
         }
 
         [FactWithAutomaticDisplayName]

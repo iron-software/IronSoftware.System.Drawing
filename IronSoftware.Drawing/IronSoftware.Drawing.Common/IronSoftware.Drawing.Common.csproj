@@ -79,6 +79,25 @@
 		</Otherwise>
 	</Choose>
 
+	<!--
+	.NET Framework: remove the SixLabors.ImageSharp constraint (and one cast) from the generic
+	ImageSharpLoader.Load<TPixel> overloads in the compiled assembly and strong-name sign it again, so the assembly loads
+	without ImageSharp while those overloads stay binary compatible. See ..\build\StripImageSharpConstraints\Program.cs.
+	It runs on the assembly in obj\ before it is copied to bin\, checks its own work, and is idempotent. The reference
+	assembly that project references compile against keeps the constraint.
+	-->
+	<PropertyGroup>
+		<StripImageSharpConstraintsProject>$(MSBuildThisFileDirectory)..\build\StripImageSharpConstraints\StripImageSharpConstraints.csproj</StripImageSharpConstraintsProject>
+		<StripImageSharpConstraintsOutput>$(MSBuildThisFileDirectory)..\build\StripImageSharpConstraints\bin\out\</StripImageSharpConstraintsOutput>
+		<StripImageSharpConstraintsDotnet Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</StripImageSharpConstraintsDotnet>
+		<StripImageSharpConstraintsDotnet Condition="'$(DOTNET_HOST_PATH)' == ''">dotnet</StripImageSharpConstraintsDotnet>
+	</PropertyGroup>
+
+	<Target Name="StripImageSharpConstraints" AfterTargets="CoreCompile" Condition="'$(TargetFramework)' == 'net462'">
+		<Exec Command="&quot;$(StripImageSharpConstraintsDotnet)&quot; build &quot;$(StripImageSharpConstraintsProject)&quot; -c Release -o &quot;$(StripImageSharpConstraintsOutput.TrimEnd('\'))&quot; -nologo -v:q -nodeReuse:false" />
+		<Exec Command="&quot;$(StripImageSharpConstraintsDotnet)&quot; &quot;$(StripImageSharpConstraintsOutput)StripImageSharpConstraints.dll&quot; &quot;@(IntermediateAssembly->'%(FullPath)')&quot; &quot;$(MSBuildThisFileDirectory)$(AssemblyOriginatorKeyFile)&quot;" />
+	</Target>
+
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|netstandard2.0|AnyCPU'">
 		<DebugType>portable</DebugType>
 		<DebugSymbols>true</DebugSymbols>
