@@ -41,12 +41,21 @@ Supports:
 For general support and technical inquiries, please email us at: support@ironsoftware.com</description>
 		<summary>IronSoftware.System.Drawing is an open-source solution for .NET developers to replace System.Drawing.Common with a universal and flexible library.</summary>
 		<releaseNotes>
+Breaking Changes
+- .NET Framework 4.6.2+ now has its own build that no longer depends on SixLabors.ImageSharp (2.x is end-of-life and no longer receives security fixes). Images are decoded, processed and encoded with SkiaSharp 4.153.3 and BitMiracle.LibTiff.NET instead
+- On .NET Framework the implicit conversions between IronSoftware.Drawing types (AnyBitmap, Color, Point, PointF, Rectangle, RectangleF, Size, SizeF, CropRectangle) and SixLabors.ImageSharp types are no longer available. Libraries compiled against an earlier IronSoftware.System.Drawing that use those conversions must be rebuilt for .NET Framework
+- On .NET Framework, SVG loading uses Svg.Skia 5.2.3 instead of SkiaSharp.Svg 1.60 (which does not work with SkiaSharp 4); install Svg.Skia 5.x (tested with 5.2.3) to load SVG files
+- All targets: HorizontalResolution/VerticalResolution now round pixels-per-metre (PNG, BMP) and pixels-per-centimetre (TIFF) values to the nearest DPI. Previously PNG values were rounded up and multi-page TIFF values were truncated, and multi-page TIFFs ignored ResolutionUnit=cm. For example, a 72 DPI PNG (2835 px/m) now reports 72 instead of 73, and a 96 DPI multi-page TIFF stored per centimetre reports 96 instead of 37. Code that compared these values with the old results may see different numbers.
 Features
 - Added a .NET 8 target using ImageSharp 4.1.3 and Drawing 3.1.3, enabling security fixes including CVE-2026-106114.
 - Updated SixLabors.ImageSharp to 3.2.0 (Drawing 2.2.0) for .NET 6 and 4.1.3 (Drawing 3.1.3) for .NET 8. .NET Standard 2.0 stays on 2.1.13.
 Security
-- .NET Standard 2.0 / .NET Framework: AnyBitmap now rejects malformed BigTIFF files that make ImageSharp 2.1.13 loop forever (CVE-2026-106116).
-- Added ImageSharpLoader, a drop-in replacement for SixLabors.ImageSharp Image.Load that applies the same check. Use it instead of Image.Load on untrusted data.
+- .NET Standard 2.0: AnyBitmap now rejects malformed BigTIFF files that make ImageSharp 2.1.13 loop forever (CVE-2026-106116). .NET Framework decodes TIFF with BitMiracle.LibTiff.NET and is not affected.
+- Added ImageSharpLoader (.NET Standard 2.0, .NET 6, .NET 8), a drop-in replacement for SixLabors.ImageSharp Image.Load that applies the same check. Use it instead of Image.Load on untrusted data. It is not available on .NET Framework, which has no ImageSharp dependency.
+Dependencies
+- .NET Framework: SkiaSharp 4.153.3 and SixLabors.Fonts 1.0.0 are now declared dependencies; SixLabors.ImageSharp and SixLabors.ImageSharp.Drawing are no longer required
+- .NET Standard 2.0 / .NET Framework: System.Memory 4.6.3, System.Buffers 4.6.1, System.Numerics.Vectors 4.6.1 and System.Runtime.CompilerServices.Unsafe 6.1.2 are now declared dependencies. .NET Framework apps need binding redirects to System.Memory 4.0.5.0, System.Buffers 4.0.5.0, System.Numerics.Vectors 4.1.6.0 and System.Runtime.CompilerServices.Unsafe 6.0.3.0; SDK-style and PackageReference projects generate these automatically.
+- Projects that reference System.Memory below 4.6.3 (or System.Buffers, System.Numerics.Vectors or System.Runtime.CompilerServices.Unsafe below the versions above) directly must raise those references, otherwise NuGet reports NU1605 (package downgrade).
 		</releaseNotes>
 		<copyright>Copyright © Iron Software 2022-2026</copyright>
 		<tags>Images, Bitmap, SkiaSharp, SixLabors, BitMiracle, Maui, SVG, TIFF, TIF, GIF, JPEG, PNG, Color, Rectangle, Drawing, C#, VB.NET, ASPX, create, render, generate, standard, netstandard2.0, core, netcore</tags>
@@ -57,6 +66,23 @@ Security
 				<dependency id="SixLabors.ImageSharp" version="2.1.13" exclude="Build,Analyzers" />
 				<dependency id="SixLabors.ImageSharp.Drawing" version="1.0.0" exclude="Build,Analyzers" />
 				<dependency id="BitMiracle.LibTiff.NET" version="2.4.649" />
+				<!-- Keep in sync with IronSoftware.Drawing/SystemPackages.props (enforced by CI/scripts/Test-SystemAssemblyReferences.ps1) -->
+				<dependency id="System.Memory" version="4.6.3" />
+				<dependency id="System.Buffers" version="4.6.1" />
+				<dependency id="System.Numerics.Vectors" version="4.6.1" />
+				<dependency id="System.Runtime.CompilerServices.Unsafe" version="6.1.2" />
+			</group>
+			<group targetFramework="net462">
+				<!-- .NET Framework: SkiaSharp engine, no SixLabors.ImageSharp (2.x is end-of-life and unpatched). -->
+				<dependency id="IronSoftware.Drawing.Abstractions" version="2026.1.2" />
+				<dependency id="SkiaSharp" version="4.153.3" />
+				<dependency id="SixLabors.Fonts" version="1.0.0" />
+				<dependency id="BitMiracle.LibTiff.NET" version="2.4.649" />
+				<!-- Keep in sync with IronSoftware.Drawing/SystemPackages.props (enforced by CI/scripts/Test-SystemAssemblyReferences.ps1) -->
+				<dependency id="System.Memory" version="4.6.3" />
+				<dependency id="System.Buffers" version="4.6.1" />
+				<dependency id="System.Numerics.Vectors" version="4.6.1" />
+				<dependency id="System.Runtime.CompilerServices.Unsafe" version="6.1.2" />
 			</group>
 			<group targetFramework="net60">
 				<dependency id="IronSoftware.Drawing.Abstractions" version="2026.1.2" />
@@ -78,6 +104,7 @@ Security
 		<file src=".\README.txt" target=".\" />
 		<file src=".\README.md" target="docs\" />
 		<file src="..\bin\$configuration$\netstandard2.0\IronSoftware.Drawing.Common.*" target="lib\netstandard2.0" />
+		<file src="..\bin\$configuration$\net462\IronSoftware.Drawing.Common.*" target="lib\net462" />
 		<file src="..\bin\$configuration$\net60\IronSoftware.Drawing.Common.*" target="lib\net60" />
 		<file src="..\bin\$configuration$\net80\IronSoftware.Drawing.Common.*" target="lib\net80" />
 	</files>

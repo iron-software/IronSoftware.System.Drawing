@@ -31,6 +31,23 @@ steps:
           --verbose `
           "IronSoftware.Drawing.Common.dll"
 - task: PowerShell@2
+  displayName: 'Sign IronSoftware.Drawing.Common.dll .NET Framework (net462)'
+  inputs:
+      workingDirectory: 'bin\$(Configuration)\net462'
+      targetType: 'inline'
+      script: |
+        azuresigntool sign `
+          --azure-key-vault-url "$(AZURE_KEY_VAULT_URL)" `
+          --azure-key-vault-client-id "$(AZURE_KEY_VAULT_APPLICATION_ID)" `
+          --azure-key-vault-client-secret "$(AZURE_KEY_VAULT_CLIENT_SECRET)" `
+          --azure-key-vault-tenant-id "$(AZURE_KEY_VAULT_TENANT_ID)" `
+          --azure-key-vault-certificate "$(AZURE_KEY_VAULT_CERTIFICATE_NAME)" `
+          --timestamp-rfc3161 "$(TimestampUrl)" `
+          --timestamp-digest sha256 `
+          --file-digest sha256 `
+          --verbose `
+          "IronSoftware.Drawing.Common.dll"
+- task: PowerShell@2
   displayName: 'Sign IronSoftware.Drawing.Common.dll .NET 6 (net60)'
   inputs:
       workingDirectory: 'bin\$(Configuration)\net60'
