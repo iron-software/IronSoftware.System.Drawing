@@ -194,6 +194,9 @@ namespace IronSoftware.Drawing.SkiaEngine
         internal override int FrameCount => _frames.Count;
         internal TPixel[] RootPixels => _frames[0];
 
+        /// <summary>The raw pixels of one frame (not a copy).</summary>
+        internal TPixel[] GetFramePixels(int index) => _frames[index];
+
         public TPixel this[int x, int y]
         {
             get => _frames[0][(y * _width) + x];
