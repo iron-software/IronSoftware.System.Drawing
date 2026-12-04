@@ -244,6 +244,7 @@ namespace IronSoftware.Drawing.SkiaEngine
                 Image<L8> => ((byte)0, 1, false),
                 Image<L16> => ((byte)0, 1, true),
                 Image<La16> => ((byte)4, 2, false),
+                Image<A8> => ((byte)4, 2, false), // like ImageSharp: grayscale (0) with the alpha channel
                 Image<La32> => ((byte)4, 2, true),
                 Image<Rgb24> or Image<Bgr24> => ((byte)2, 3, false),
                 Image<Rgb48> => ((byte)2, 3, true),

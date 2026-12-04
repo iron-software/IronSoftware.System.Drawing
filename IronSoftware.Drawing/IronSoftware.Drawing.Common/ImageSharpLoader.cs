@@ -1,6 +1,11 @@
-// .NET Framework has no SixLabors.ImageSharp dependency (see SkiaEngine/), so this ImageSharp-typed API
-// exists only on the other targets. AnyBitmap uses SkiaEngine.ImageSharpLoader there instead.
-#if !NETFRAMEWORK
+// On .NET Framework, SixLabors.ImageSharp is a compile-time-only reference (not a package dependency): this class
+// is available there for callers that reference ImageSharp 2.x themselves, and loads it only when called.
+// AnyBitmap itself never uses it on .NET Framework (it decodes with SkiaEngine.EngineLoader).
+//
+// The generic Load<TPixel> overloads are left out on .NET Framework: their IPixel<TPixel> constraint makes the
+// .NET Framework type loader resolve SixLabors.ImageSharp as soon as this type is loaded, so without ImageSharp
+// installed Assembly.GetTypes() on this assembly would throw ReflectionTypeLoadException. Use Load(...) and
+// CloneAs<TPixel>() there instead.
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using System;
@@ -17,6 +22,9 @@ namespace IronSoftware.Drawing
     /// data can hold is rejected, because ImageSharp 2.x loops on it without making progress
     /// (CVE-2026-106116, GHSA-wmxv-xphr-5c9g). On .NET 6 and .NET 8 the referenced ImageSharp versions
     /// are patched and these methods behave exactly like <see cref="Image.Load(byte[])"/>.</para>
+    /// <para>On .NET Framework, reference SixLabors.ImageSharp 2.x in your project to use this class (it is not a
+    /// dependency of this package there), and only the non-generic Load overloads are available: use
+    /// <c>Load(data).CloneAs&lt;TPixel&gt;()</c> in place of <c>Load&lt;TPixel&gt;(data)</c>.</para>
     /// </summary>
     public static class ImageSharpLoader
     {
@@ -32,6 +40,7 @@ namespace IronSoftware.Drawing
             return Image.Load(data);
         }
 
+#if !NETFRAMEWORK
         /// <summary>
         /// Decodes an image from <paramref name="data"/>, like <see cref="Image.Load{TPixel}(byte[])"/>.
         /// </summary>
@@ -44,6 +53,7 @@ namespace IronSoftware.Drawing
             ThrowIfUnsafe(data);
             return Image.Load<TPixel>(data);
         }
+#endif
 
         /// <summary>
         /// Decodes an image from the current position of <paramref name="stream"/>, like
@@ -57,6 +67,7 @@ namespace IronSoftware.Drawing
             return Load(ReadToEnd(stream));
         }
 
+#if !NETFRAMEWORK
         /// <summary>
         /// Decodes an image from the current position of <paramref name="stream"/>, like
         /// <see cref="Image.Load{TPixel}(Stream)"/>. The remaining stream content is read into memory first.
@@ -69,6 +80,7 @@ namespace IronSoftware.Drawing
         {
             return Load<TPixel>(ReadToEnd(stream));
         }
+#endif
 
         private static byte[] ReadToEnd(Stream stream)
         {
@@ -142,4 +154,3 @@ namespace IronSoftware.Drawing
         }
     }
 }
-#endif

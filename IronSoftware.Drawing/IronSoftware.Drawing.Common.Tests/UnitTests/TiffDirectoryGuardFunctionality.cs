@@ -129,26 +129,32 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
             }
         }
 
-#if !NET48
         [FactWithAutomaticDisplayName]
         public void ImageSharpLoader_BigTiffWithOversizedIfdCount_FailsFast()
         {
             byte[] bytes = CreateBigTiffWithOversizedIfdCount();
             ShouldFailFast(() => ImageSharpLoader.Load(bytes));
-            ShouldFailFast(() => ImageSharpLoader.Load<SixLabors.ImageSharp.PixelFormats.Rgba32>(bytes));
             ShouldFailFast(() => ImageSharpLoader.Load(new MemoryStream(bytes)));
+#if !NETFRAMEWORK
+            // The generic overloads do not exist on .NET Framework (see ImageSharpLoader).
+            ShouldFailFast(() => ImageSharpLoader.Load<SixLabors.ImageSharp.PixelFormats.Rgba32>(bytes));
             ShouldFailFast(() => ImageSharpLoader.Load<SixLabors.ImageSharp.PixelFormats.Rgba32>(new MemoryStream(bytes)));
-        }
 #endif
+        }
 
-#if !NET48
         [FactWithAutomaticDisplayName]
         public void ImageSharpLoader_ValidImage_MatchesImageLoad()
         {
             byte[] bytes = File.ReadAllBytes(GetRelativeFilePath("van-gogh-starry-night-vincent-van-gogh.jpg"));
 
             using var expected = SixLabors.ImageSharp.Image.Load<SixLabors.ImageSharp.PixelFormats.Rgba32>(bytes);
+#if NETFRAMEWORK
+            // .NET Framework has only the non-generic overloads; Load(...).CloneAs<TPixel>() is the documented replacement.
+            using var loaded = ImageSharpLoader.Load(bytes);
+            using var fromBytes = loaded.CloneAs<SixLabors.ImageSharp.PixelFormats.Rgba32>();
+#else
             using var fromBytes = ImageSharpLoader.Load<SixLabors.ImageSharp.PixelFormats.Rgba32>(bytes);
+#endif
             using var fromStream = ImageSharpLoader.Load(new MemoryStream(bytes));
 
             fromBytes.Width.Should().Be(expected.Width);
@@ -157,7 +163,6 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
             fromStream.Width.Should().Be(expected.Width);
             fromStream.Height.Should().Be(expected.Height);
         }
-#endif
 
         [FactWithAutomaticDisplayName]
         public void FromBytes_ValidBigTiff_StillLoads()
