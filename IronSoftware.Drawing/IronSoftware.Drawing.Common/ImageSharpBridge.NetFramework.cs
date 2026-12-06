@@ -38,10 +38,6 @@ namespace IronSoftware.Drawing
                 // The other targets wrap a null image the same way (and fail later when it is used).
                 return image == null ? new AnyBitmap((E.Image)null) : new AnyBitmap(ImageSharpToEngine(image));
             }
-            catch (DllNotFoundException e)
-            {
-                throw new DllNotFoundException("Please install SixLabors.ImageSharp from NuGet.", e);
-            }
             catch (Exception e)
             {
                 throw new NotSupportedException("Error while casting AnyBitmap from SixLabors.ImageSharp.Image", e);
@@ -53,10 +49,6 @@ namespace IronSoftware.Drawing
             try
             {
                 return EngineToImageSharp(bitmap.GetImagesForImageSharpConversion());
-            }
-            catch (DllNotFoundException e)
-            {
-                throw new DllNotFoundException("Please install SixLabors.ImageSharp from NuGet.", e);
             }
             catch (Exception e)
             {
@@ -79,10 +71,6 @@ namespace IronSoftware.Drawing
                     return image.CloneAs<ISP.Rgb24>();
                 }
             }
-            catch (DllNotFoundException e)
-            {
-                throw new DllNotFoundException("Please install SixLabors.ImageSharp from NuGet.", e);
-            }
             catch (Exception e)
             {
                 throw new NotSupportedException("Error while casting AnyBitmap to SixLabors.ImageSharp.Image", e);
@@ -103,10 +91,6 @@ namespace IronSoftware.Drawing
                 {
                     return image.CloneAs<ISP.Rgba32>();
                 }
-            }
-            catch (DllNotFoundException e)
-            {
-                throw new DllNotFoundException("Please install SixLabors.ImageSharp from NuGet.", e);
             }
             catch (Exception e)
             {
@@ -152,13 +136,31 @@ namespace IronSoftware.Drawing
         {
             int width = root.Width, height = root.Height;
             IS.Image result = null;
+
+            // Frames are flattened, so consecutive frames usually share a source image: convert each source to TE
+            // once, not once per frame, and dispose the converted copy when moving on to the next source.
+            E.Image lastSource = null;
+            E.Image<TE> lastTyped = null;
+            E.Image<TE> lastClone = null;
             try
             {
                 for (int f = 0; f < frames.Count; f++)
                 {
                     E.Image source = frames[f].Key;
                     int index = frames[f].Value;
-                    E.Image<TE> typed = source as E.Image<TE> ?? source.CloneAs<TE>();
+                    if (!ReferenceEquals(source, lastSource))
+                    {
+                        lastClone?.Dispose();
+                        lastClone = null;
+                        lastSource = source;
+                        lastTyped = source as E.Image<TE>;
+                        if (lastTyped == null)
+                        {
+                            lastTyped = lastClone = source.CloneAs<TE>();
+                        }
+                    }
+
+                    E.Image<TE> typed = lastTyped;
                     TE[] pixels = typed.GetFramePixels(index);
                     if (typed.Width != width || typed.Height != height)
                     {
@@ -196,6 +198,10 @@ namespace IronSoftware.Drawing
             {
                 result?.Dispose();
                 throw;
+            }
+            finally
+            {
+                lastClone?.Dispose();
             }
         }
 

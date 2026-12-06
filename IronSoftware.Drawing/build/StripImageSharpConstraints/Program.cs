@@ -17,6 +17,8 @@
 // Safety checks, each of which fails the build:
 // - re-signing the untouched assembly must reproduce the compiler's strong-name signature byte for byte;
 // - no other generic parameter in the assembly may have an ImageSharp constraint (it would break type loading);
+// - no type may have an ImageSharp base type, interface or field (type loading resolves those too; a lambda that
+//   captures an ImageSharp value shows up here as a field of its compiler-generated closure class);
 // - nothing may be left to strip once the assembly has been processed (the tool is idempotent).
 using System;
 using System.Collections.Generic;
@@ -107,6 +109,7 @@ public static class StripImageSharpConstraints
                     patches.Add(tableStart + ((row - 1) * rowSize) + ownerSize);
                 }
 
+                CheckTypeLayouts(md);
                 casts = FindReturnCasts(pe, md);
                 if (patches.Count > 0 && casts.Count == 0)
                 {
@@ -174,6 +177,86 @@ public static class StripImageSharpConstraints
             }
 
             return patches.Count + casts.Count;
+        }
+
+        // The type loader also resolves base types, implemented interfaces and field types when it loads a type, so
+        // any of them referencing ImageSharp would make that type (and Assembly.GetTypes()) fail without ImageSharp.
+        // Fields of ImageSharp reference types would load, but are rejected too: they are one edit away from a value
+        // type, and nothing on .NET Framework needs one.
+        private static void CheckTypeLayouts(MetadataReader md)
+        {
+            var provider = new ImageSharpReferenceProvider(md);
+            foreach (TypeDefinitionHandle handle in md.TypeDefinitions)
+            {
+                TypeDefinition type = md.GetTypeDefinition(handle);
+                if (!type.BaseType.IsNil && provider.References(type.BaseType))
+                {
+                    throw Layout(md, handle, "derives from a SixLabors.ImageSharp type");
+                }
+
+                foreach (InterfaceImplementationHandle implementation in type.GetInterfaceImplementations())
+                {
+                    if (provider.References(md.GetInterfaceImplementation(implementation).Interface))
+                    {
+                        throw Layout(md, handle, "implements a SixLabors.ImageSharp interface");
+                    }
+                }
+
+                foreach (FieldDefinitionHandle fieldHandle in type.GetFields())
+                {
+                    FieldDefinition field = md.GetFieldDefinition(fieldHandle);
+                    if (field.DecodeSignature(provider, null))
+                    {
+                        throw Layout(md, handle, string.Format("has field '{0}' of a SixLabors.ImageSharp type (a lambda or local function capturing an ImageSharp value creates such a field)", md.GetString(field.Name)));
+                    }
+                }
+            }
+        }
+
+        private static Exception Layout(MetadataReader md, TypeDefinitionHandle type, string problem)
+        {
+            return new InvalidOperationException(string.Format(
+                "type {0} {1}. On .NET Framework that makes the type fail to load without ImageSharp; keep ImageSharp types in method bodies and signatures only.",
+                Describe(md, type), problem));
+        }
+
+        // Decodes a type signature to "does it mention a SixLabors.ImageSharp type anywhere".
+        private sealed class ImageSharpReferenceProvider : ISignatureTypeProvider<bool, object>
+        {
+            private readonly MetadataReader md;
+
+            public ImageSharpReferenceProvider(MetadataReader md)
+            {
+                this.md = md;
+            }
+
+            public bool References(EntityHandle type)
+            {
+                switch (type.Kind)
+                {
+                    case HandleKind.TypeReference:
+                        return GetTypeFromReference(md, (TypeReferenceHandle)type, 0);
+                    case HandleKind.TypeSpecification:
+                        return md.GetTypeSpecification((TypeSpecificationHandle)type).DecodeSignature(this, null);
+                    default:
+                        return false;
+                }
+            }
+
+            public bool GetTypeFromReference(MetadataReader reader, TypeReferenceHandle handle, byte rawTypeKind) => IsImageSharpType(reader, handle);
+            public bool GetTypeFromDefinition(MetadataReader reader, TypeDefinitionHandle handle, byte rawTypeKind) => false;
+            public bool GetTypeFromSpecification(MetadataReader reader, object genericContext, TypeSpecificationHandle handle, byte rawTypeKind) => reader.GetTypeSpecification(handle).DecodeSignature(this, genericContext);
+            public bool GetPrimitiveType(PrimitiveTypeCode typeCode) => false;
+            public bool GetGenericInstantiation(bool genericType, System.Collections.Immutable.ImmutableArray<bool> typeArguments) => genericType || typeArguments.Contains(true);
+            public bool GetArrayType(bool elementType, ArrayShape shape) => elementType;
+            public bool GetSZArrayType(bool elementType) => elementType;
+            public bool GetByReferenceType(bool elementType) => elementType;
+            public bool GetPointerType(bool elementType) => elementType;
+            public bool GetPinnedType(bool elementType) => elementType;
+            public bool GetModifiedType(bool modifier, bool unmodifiedType, bool isRequired) => modifier || unmodifiedType;
+            public bool GetGenericMethodParameter(object genericContext, int index) => false;
+            public bool GetGenericTypeParameter(object genericContext, int index) => false;
+            public bool GetFunctionPointerType(MethodSignature<bool> signature) => signature.ReturnType || signature.ParameterTypes.Contains(true);
         }
 
         // Offsets of the "castclass <ImageSharp generic type>" that follows "call LoadAs" in the generic Load methods.

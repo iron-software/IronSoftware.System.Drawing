@@ -19,7 +19,7 @@ namespace IronSoftware.Drawing
     /// Decodes images with SixLabors.ImageSharp after rejecting input that the referenced ImageSharp
     /// version cannot decode safely. Use these methods instead of calling
     /// <see cref="Image.Load(byte[])"/> directly on untrusted data.
-    /// <para>On .NET Standard 2.0 (used by .NET Framework) ImageSharp 2.x is referenced, which Six Labors
+    /// <para>On .NET Standard 2.0 and .NET Framework, ImageSharp 2.x is referenced, which Six Labors
     /// no longer patches. There, BigTIFF data whose image file directory declares more entries than the
     /// data can hold is rejected, because ImageSharp 2.x loops on it without making progress
     /// (CVE-2026-106116, GHSA-wmxv-xphr-5c9g). On .NET 6 and .NET 8 the referenced ImageSharp versions
@@ -34,7 +34,7 @@ namespace IronSoftware.Drawing
         /// </summary>
         /// <param name="data">The encoded image.</param>
         /// <returns>The decoded image.</returns>
-        /// <exception cref="InvalidImageContentException">The data is a malformed BigTIFF (.NET Standard 2.0 only), or ImageSharp rejects it.</exception>
+        /// <exception cref="InvalidImageContentException">The data is a malformed BigTIFF (.NET Standard 2.0 and .NET Framework only), or ImageSharp rejects it.</exception>
         public static Image Load(byte[] data)
         {
             ThrowIfUnsafe(data);
@@ -47,7 +47,7 @@ namespace IronSoftware.Drawing
         /// <typeparam name="TPixel">The pixel format to decode to.</typeparam>
         /// <param name="data">The encoded image.</param>
         /// <returns>The decoded image.</returns>
-        /// <exception cref="InvalidImageContentException">The data is a malformed BigTIFF (.NET Standard 2.0 only), or ImageSharp rejects it.</exception>
+        /// <exception cref="InvalidImageContentException">The data is a malformed BigTIFF (.NET Standard 2.0 and .NET Framework only), or ImageSharp rejects it.</exception>
         public static Image<TPixel> Load<TPixel>(byte[] data) where TPixel : unmanaged, IPixel<TPixel>
         {
             ThrowIfUnsafe(data);
@@ -105,7 +105,7 @@ namespace IronSoftware.Drawing
         /// </summary>
         /// <param name="stream">The stream containing the encoded image.</param>
         /// <returns>The decoded image.</returns>
-        /// <exception cref="InvalidImageContentException">The data is a malformed BigTIFF (.NET Standard 2.0 only), or ImageSharp rejects it.</exception>
+        /// <exception cref="InvalidImageContentException">The data is a malformed BigTIFF (.NET Standard 2.0 and .NET Framework only), or ImageSharp rejects it.</exception>
         public static Image Load(Stream stream)
         {
             return Load(ReadToEnd(stream));
@@ -118,7 +118,7 @@ namespace IronSoftware.Drawing
         /// <typeparam name="TPixel">The pixel format to decode to.</typeparam>
         /// <param name="stream">The stream containing the encoded image.</param>
         /// <returns>The decoded image.</returns>
-        /// <exception cref="InvalidImageContentException">The data is a malformed BigTIFF (.NET Standard 2.0 only), or ImageSharp rejects it.</exception>
+        /// <exception cref="InvalidImageContentException">The data is a malformed BigTIFF (.NET Standard 2.0 and .NET Framework only), or ImageSharp rejects it.</exception>
         public static Image<TPixel> Load<TPixel>(Stream stream) where TPixel : unmanaged, IPixel<TPixel>
         {
             return Load<TPixel>(ReadToEnd(stream));

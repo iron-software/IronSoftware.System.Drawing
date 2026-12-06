@@ -34,7 +34,7 @@
 
 	<Choose>
 		<!--
-		.NET Framework: no SixLabors.ImageSharp. Images are decoded, processed and encoded by the
+		.NET Framework: no SixLabors.ImageSharp runtime dependency (only a compile-time reference, see below). Images are decoded, processed and encoded by the
 		internal engine in SkiaEngine/ (SkiaSharp + BitMiracle.LibTiff), because ImageSharp 2.x is
 		end-of-life and unpatched. SixLabors.Fonts stays: it is not part of ImageSharp, and products
 		compiled against the netstandard2.0 build load SixLabors.Fonts.dll at runtime.
@@ -93,9 +93,24 @@
 		<StripImageSharpConstraintsDotnet Condition="'$(DOTNET_HOST_PATH)' == ''">dotnet</StripImageSharpConstraintsDotnet>
 	</PropertyGroup>
 
-	<Target Name="StripImageSharpConstraints" AfterTargets="CoreCompile" Condition="'$(TargetFramework)' == 'net462'">
+	<!--
+	Incremental: the tool is built only when its sources change, and the assembly is patched only when the compiler
+	wrote a new one (the stamp file is touched after patching, so a no-op build skips both steps).
+	-->
+	<Target Name="BuildStripImageSharpConstraintsTool" Condition="'$(TargetFramework)' == 'net462'"
+			Inputs="$(StripImageSharpConstraintsProject);$(MSBuildThisFileDirectory)..\build\StripImageSharpConstraints\Program.cs"
+			Outputs="$(StripImageSharpConstraintsOutput)StripImageSharpConstraints.dll">
 		<Exec Command="&quot;$(StripImageSharpConstraintsDotnet)&quot; build &quot;$(StripImageSharpConstraintsProject)&quot; -c Release -o &quot;$(StripImageSharpConstraintsOutput.TrimEnd('\'))&quot; -nologo -v:q -nodeReuse:false" />
+	</Target>
+
+	<Target Name="StripImageSharpConstraints" AfterTargets="CoreCompile" DependsOnTargets="BuildStripImageSharpConstraintsTool" Condition="'$(TargetFramework)' == 'net462'"
+			Inputs="@(IntermediateAssembly);$(StripImageSharpConstraintsOutput)StripImageSharpConstraints.dll"
+			Outputs="$(IntermediateOutputPath)StripImageSharpConstraints.stamp">
 		<Exec Command="&quot;$(StripImageSharpConstraintsDotnet)&quot; &quot;$(StripImageSharpConstraintsOutput)StripImageSharpConstraints.dll&quot; &quot;@(IntermediateAssembly->'%(FullPath)')&quot; &quot;$(MSBuildThisFileDirectory)$(AssemblyOriginatorKeyFile)&quot;" />
+		<Touch Files="$(IntermediateOutputPath)StripImageSharpConstraints.stamp" AlwaysCreate="true" />
+		<ItemGroup>
+			<FileWrites Include="$(IntermediateOutputPath)StripImageSharpConstraints.stamp" />
+		</ItemGroup>
 	</Target>
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|netstandard2.0|AnyCPU'">
