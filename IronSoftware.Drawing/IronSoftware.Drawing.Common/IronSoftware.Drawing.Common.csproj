@@ -83,18 +83,20 @@
 	.NET Framework: remove the SixLabors.ImageSharp constraint (and one cast) from the generic
 	ImageSharpLoader.Load<TPixel> overloads in the compiled assembly and strong-name sign it again, so the assembly loads
 	without ImageSharp while those overloads stay binary compatible. See ..\build\StripImageSharpConstraints\Program.cs.
-	It runs on the assembly in obj\ before it is copied to bin\, checks its own work, and is idempotent. The reference
-	assembly that project references compile against keeps the constraint.
+	It runs on the assembly in obj\ before it is copied to bin\, checks its own work, and is idempotent. net462 produces
+	no reference assembly, so callers compile against the patched DLL: on .NET Framework a wrong TPixel fails at run time
+	(ArgumentException from MakeGenericMethod) rather than at compile time.
 	-->
 	<PropertyGroup>
 		<StripImageSharpConstraintsProject>$(MSBuildThisFileDirectory)..\build\StripImageSharpConstraints\StripImageSharpConstraints.csproj</StripImageSharpConstraintsProject>
-		<StripImageSharpConstraintsOutput>$(MSBuildThisFileDirectory)..\build\StripImageSharpConstraints\bin\out\</StripImageSharpConstraintsOutput>
+		<StripImageSharpConstraintsOutput>$(MSBuildThisFileDirectory)..\build\StripImageSharpConstraints\bin\out\net$(BundledNETCoreAppTargetFrameworkVersion)\</StripImageSharpConstraintsOutput>
 		<StripImageSharpConstraintsDotnet Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</StripImageSharpConstraintsDotnet>
 		<StripImageSharpConstraintsDotnet Condition="'$(DOTNET_HOST_PATH)' == ''">dotnet</StripImageSharpConstraintsDotnet>
 	</PropertyGroup>
 
 	<!--
-	Incremental: the tool is built only when its sources change, and the assembly is patched only when the compiler
+	Incremental: the tool is built only when its sources change or the SDK's bundled runtime changes (the output folder
+	is named after it, so an SDK major upgrade rebuilds the tool instead of running a DLL for a removed runtime), and the assembly is patched only when the compiler
 	wrote a new one (the stamp file is touched after patching, so a no-op build skips both steps).
 	-->
 	<Target Name="BuildStripImageSharpConstraintsTool" Condition="'$(TargetFramework)' == 'net462'"
