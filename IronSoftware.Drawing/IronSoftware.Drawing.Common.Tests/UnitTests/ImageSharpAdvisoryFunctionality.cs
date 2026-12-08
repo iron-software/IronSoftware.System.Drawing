@@ -131,7 +131,8 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
             (Exception error, long allocated) = task.Result;
             Console.WriteLine($"Result: {(error == null ? "loaded" : $"{error.GetType().Name}: {error.Message}")}; managed allocation {allocated / 1024} KB");
 
-            error.Should().NotBeOfType<OutOfMemoryException>();
+            // FluentAssertions' NotBeOfType fails on null, and a patched decoder may load these inputs without error.
+            (error is OutOfMemoryException).Should().BeFalse($"the decoder must not exhaust memory, but threw {error}");
             allocated.Should().BeLessThan(MaxManagedAllocationBytes, "the declared sizes in the file must not drive the allocation");
             if (mustThrow)
             {
