@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+	Build-time tool run by IronSoftware.Drawing.Common.csproj after compiling the net462 build (see Program.cs).
+	It targets the runtime bundled with the SDK that builds it, so it needs no extra download, and it has no package
+	references, so restoring it needs no package feed.
+	-->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net$(BundledNETCoreAppTargetFrameworkVersion)</TargetFramework>
+		<NuGetAudit>false</NuGetAudit>
+		<LangVersion>latest</LangVersion>
+		<Nullable>disable</Nullable>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<IsPackable>false</IsPackable>
+		<GenerateDocumentationFile>false</GenerateDocumentationFile>
+	</PropertyGroup>
+
+</Project>

@@ -782,7 +782,12 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
         public void CreateMultiFrameTiff_Preserves_Rgb24_Pixels()
         {
             string jpgPath = GetRelativeFilePath("mountainclimbers.jpg");
+#if NET48
+            // JPEG decoders differ by a few levels; compare against the same engine's decode of the source.
+            using var expected = AnyBitmap.FromFile(jpgPath);
+#else
             using var expected = SixLabors.ImageSharp.Image.Load<Rgb24>(jpgPath);
+#endif
 
             using var result = AnyBitmap.CreateMultiFrameTiff(new List<string> { jpgPath });
 
@@ -801,7 +806,11 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
 
             foreach (var (x, y) in points)
             {
+#if NET48
+                var e = expected.GetPixel(x, y);
+#else
                 Rgb24 e = expected[x, y];
+#endif
                 var a = result.GetPixel(x, y);
                 a.R.Should().Be(e.R, $"red channel at ({x},{y})");
                 a.G.Should().Be(e.G, $"green channel at ({x},{y})");

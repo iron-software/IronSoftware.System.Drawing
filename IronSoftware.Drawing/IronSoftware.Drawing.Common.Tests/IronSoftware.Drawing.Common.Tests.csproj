@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFrameworks>net48;net80</TargetFrameworks>
+		<TargetFrameworks>net48;net481;net80</TargetFrameworks>
 		<LangVersion>latest</LangVersion>
 		<CheckEolTargetFramework>false</CheckEolTargetFramework>
 		<IsPackable>false</IsPackable>
@@ -14,8 +14,6 @@
 		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.5.0" />
 		<PackageReference Include="Microsoft.Maui.Graphics" Version="7.0.92" />
 		<PackageReference Include="runtime.osx.10.10-x64.CoreCompat.System.Drawing" Version="6.0.5.128" />
-		<PackageReference Include="SkiaSharp" Version="2.88.7" />
-		<PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="2.88.7" />
 		<PackageReference Include="System.Drawing.Common" Version="6.0.0" />
 		<PackageReference Include="xunit" Version="2.4.2" />
 		<PackageReference Include="xunit.runner.visualstudio" Version="2.4.5">
@@ -28,8 +26,52 @@
 		</PackageReference>
 	</ItemGroup>
 
-	<ItemGroup>
+	<ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+		<!-- IronSoftware.Drawing.Common net462 runs on SkiaSharp 4.x; ImageSharp is referenced here only by the test helpers (Compare.cs). -->
+		<PackageReference Include="SkiaSharp" Version="4.153.3" />
+		<PackageReference Include="SixLabors.ImageSharp" Version="2.1.13" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(TargetFramework)' != 'net48'">
+		<PackageReference Include="SkiaSharp" Version="$(LegacySkiaSharpVersion)" />
+		<PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="$(LegacySkiaSharpVersion)" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(TargetFramework)' != 'net481'">
 		<ProjectReference Include="..\IronSoftware.Drawing.Common\IronSoftware.Drawing.Common.csproj" />
+	</ItemGroup>
+
+	<!--
+	net481 tests Drawing's netstandard2.0 build (ImageSharp 2.1.13 and the BigTIFF guard), which still ships to
+	netstandard2.0 consumers; net48 picks the net462 build. A normal ProjectReference would resolve net462 for
+	net481 too, so reference the netstandard2.0 output directly (built first through the reference below,
+	which ReferenceOutputAssembly=false keeps out of restore) and declare its dependencies. The versions come
+	from the same DependencyVersions.props and SystemPackages.props that the Drawing csproj uses.
+	-->
+	<ItemGroup Condition="'$(TargetFramework)' == 'net481'">
+		<ProjectReference Include="..\IronSoftware.Drawing.Common\IronSoftware.Drawing.Common.csproj" SetTargetFramework="TargetFramework=netstandard2.0" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+		<Reference Include="IronSoftware.Drawing.Common">
+			<HintPath>..\IronSoftware.Drawing.Common\bin\$(Configuration)\netstandard2.0\IronSoftware.Drawing.Common.dll</HintPath>
+		</Reference>
+		<PackageReference Include="IronSoftware.Drawing.Abstractions" Version="$(DrawingAbstractionsVersion)" />
+		<PackageReference Include="BitMiracle.LibTiff.NET" Version="$(LibTiffVersion)" />
+		<PackageReference Include="SixLabors.ImageSharp" Version="$(NetStandardImageSharpVersion)" />
+		<PackageReference Include="SixLabors.ImageSharp.Drawing" Version="$(NetStandardImageSharpDrawingVersion)" />
+		<PackageReference Include="SkiaSharp.Svg" Version="$(SkiaSharpSvgVersion)" />
+	</ItemGroup>
+
+	<!-- Version properties shared with the Drawing csproj (SystemPackages.props' own package items only target the library's TFMs). -->
+	<Import Project="..\SystemPackages.props" />
+	<Import Project="..\DependencyVersions.props" />
+
+	<ItemGroup Condition="'$(TargetFramework)' == 'net481'">
+		<PackageReference Include="System.Memory" Version="$(SystemMemoryVersion)" />
+		<PackageReference Include="System.Buffers" Version="$(SystemBuffersVersion)" />
+		<PackageReference Include="System.Numerics.Vectors" Version="$(SystemNumericsVectorsVersion)" />
+		<PackageReference Include="System.Runtime.CompilerServices.Unsafe" Version="$(SystemRuntimeCompilerServicesUnsafeVersion)" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<RuntimeHostConfigurationOption Include="System.Drawing.EnableUnixSupport" Value="true" />
 	</ItemGroup>
 
