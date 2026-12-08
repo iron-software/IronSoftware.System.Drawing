@@ -34,7 +34,7 @@
 
 	<Choose>
 		<!--
-		.NET Framework: no SixLabors.ImageSharp. Images are decoded, processed and encoded by the
+		.NET Framework: no SixLabors.ImageSharp runtime dependency (only a compile-time reference, see below). Images are decoded, processed and encoded by the
 		internal engine in SkiaEngine/ (SkiaSharp + BitMiracle.LibTiff), because ImageSharp 2.x is
 		end-of-life and unpatched. SixLabors.Fonts stays: it is not part of ImageSharp, and products
 		compiled against the netstandard2.0 build load SixLabors.Fonts.dll at runtime.
@@ -45,6 +45,12 @@
 				<PackageReference Include="SixLabors.Fonts" Version="1.0.0" />
 				<!-- SkiaSharp.Svg 1.60 calls APIs removed in SkiaSharp 4; Svg.Skia is its maintained successor. -->
 				<PackageReference Include="Svg.Skia" Version="5.2.3" />
+				<!--
+				Compile-time only: the ImageSharp conversion operators and ImageSharpLoader stay in the public API for
+				compatibility, but SixLabors.ImageSharp is NOT a package dependency (see the nuspec). .NET Framework loads
+				it only when one of those members runs, which requires the app to reference ImageSharp itself.
+				-->
+				<PackageReference Include="SixLabors.ImageSharp" Version="$(NetStandardImageSharpVersion)" PrivateAssets="all" ExcludeAssets="runtime" />
 			</ItemGroup>
 		</When>
 		<When Condition="'$(TargetFramework)' == 'net80'">
@@ -72,6 +78,42 @@
 			</ItemGroup>
 		</Otherwise>
 	</Choose>
+
+	<!--
+	.NET Framework: remove the SixLabors.ImageSharp constraint (and one cast) from the generic
+	ImageSharpLoader.Load<TPixel> overloads in the compiled assembly and strong-name sign it again, so the assembly loads
+	without ImageSharp while those overloads stay binary compatible. See ..\build\StripImageSharpConstraints\Program.cs.
+	It runs on the assembly in obj\ before it is copied to bin\, checks its own work, and is idempotent. net462 produces
+	no reference assembly, so callers compile against the patched DLL: on .NET Framework a wrong TPixel fails at run time
+	(ArgumentException from MakeGenericMethod) rather than at compile time.
+	-->
+	<PropertyGroup>
+		<StripImageSharpConstraintsProject>$(MSBuildThisFileDirectory)..\build\StripImageSharpConstraints\StripImageSharpConstraints.csproj</StripImageSharpConstraintsProject>
+		<StripImageSharpConstraintsOutput>$(MSBuildThisFileDirectory)..\build\StripImageSharpConstraints\bin\out\net$(BundledNETCoreAppTargetFrameworkVersion)\</StripImageSharpConstraintsOutput>
+		<StripImageSharpConstraintsDotnet Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</StripImageSharpConstraintsDotnet>
+		<StripImageSharpConstraintsDotnet Condition="'$(DOTNET_HOST_PATH)' == ''">dotnet</StripImageSharpConstraintsDotnet>
+	</PropertyGroup>
+
+	<!--
+	Incremental: the tool is built only when its sources change or the SDK's bundled runtime changes (the output folder
+	is named after it, so an SDK major upgrade rebuilds the tool instead of running a DLL for a removed runtime), and the assembly is patched only when the compiler
+	wrote a new one (the stamp file is touched after patching, so a no-op build skips both steps).
+	-->
+	<Target Name="BuildStripImageSharpConstraintsTool" Condition="'$(TargetFramework)' == 'net462'"
+			Inputs="$(StripImageSharpConstraintsProject);$(MSBuildThisFileDirectory)..\build\StripImageSharpConstraints\Program.cs"
+			Outputs="$(StripImageSharpConstraintsOutput)StripImageSharpConstraints.dll">
+		<Exec Command="&quot;$(StripImageSharpConstraintsDotnet)&quot; build &quot;$(StripImageSharpConstraintsProject)&quot; -c Release -o &quot;$(StripImageSharpConstraintsOutput.TrimEnd('\'))&quot; -nologo -v:q -nodeReuse:false" />
+	</Target>
+
+	<Target Name="StripImageSharpConstraints" AfterTargets="CoreCompile" DependsOnTargets="BuildStripImageSharpConstraintsTool" Condition="'$(TargetFramework)' == 'net462'"
+			Inputs="@(IntermediateAssembly);$(StripImageSharpConstraintsOutput)StripImageSharpConstraints.dll"
+			Outputs="$(IntermediateOutputPath)StripImageSharpConstraints.stamp">
+		<Exec Command="&quot;$(StripImageSharpConstraintsDotnet)&quot; &quot;$(StripImageSharpConstraintsOutput)StripImageSharpConstraints.dll&quot; &quot;@(IntermediateAssembly->'%(FullPath)')&quot; &quot;$(MSBuildThisFileDirectory)$(AssemblyOriginatorKeyFile)&quot;" />
+		<Touch Files="$(IntermediateOutputPath)StripImageSharpConstraints.stamp" AlwaysCreate="true" />
+		<ItemGroup>
+			<FileWrites Include="$(IntermediateOutputPath)StripImageSharpConstraints.stamp" />
+		</ItemGroup>
+	</Target>
 
 	<PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Debug|netstandard2.0|AnyCPU'">
 		<DebugType>portable</DebugType>

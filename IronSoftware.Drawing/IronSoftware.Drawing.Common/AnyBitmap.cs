@@ -6,6 +6,8 @@ using IronSoftware.Drawing.SkiaEngine;
 using EngineRotateMode = IronSoftware.Drawing.SkiaEngine.RotateMode;
 using EngineFlipMode = IronSoftware.Drawing.SkiaEngine.FlipMode;
 using EnginePixelResolutionUnit = IronSoftware.Drawing.SkiaEngine.PixelResolutionUnit;
+// Not ImageSharpLoader: that public type also exists on .NET Framework and would load SixLabors.ImageSharp.
+using DecodeLoader = IronSoftware.Drawing.SkiaEngine.EngineLoader;
 #else
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Drawing.Processing;
@@ -22,6 +24,7 @@ using SixLabors.ImageSharp.Processing;
 using EngineRotateMode = SixLabors.ImageSharp.Processing.RotateMode;
 using EngineFlipMode = SixLabors.ImageSharp.Processing.FlipMode;
 using EnginePixelResolutionUnit = SixLabors.ImageSharp.Metadata.PixelResolutionUnit;
+using DecodeLoader = IronSoftware.Drawing.ImageSharpLoader;
 #endif
 using SkiaSharp;
 using System;
@@ -1236,7 +1239,7 @@ namespace IronSoftware.Drawing
         public static AnyBitmap CreateMultiFrameTiff(IEnumerable<string> imagePaths)
         {
             using var stream = new MemoryStream();
-            InternalSaveAsMultiPageTiff(imagePaths.Select(path => ImageSharpLoader.Load(File.ReadAllBytes(path))), stream);
+            InternalSaveAsMultiPageTiff(imagePaths.Select(path => DecodeLoader.Load(File.ReadAllBytes(path))), stream);
             return FromStream(stream);
         }
 
@@ -1330,7 +1333,7 @@ namespace IronSoftware.Drawing
         public static AnyBitmap CreateMultiFrameGif(IEnumerable<string> imagePaths)
         {
             using var stream = new MemoryStream();
-            InternalSaveAsMultiPageGif(imagePaths.Select(path => ImageSharpLoader.Load(File.ReadAllBytes(path))), stream);
+            InternalSaveAsMultiPageGif(imagePaths.Select(path => DecodeLoader.Load(File.ReadAllBytes(path))), stream);
             return FromStream(stream);
         }
 
@@ -1498,7 +1501,7 @@ namespace IronSoftware.Drawing
                 _ => throw new NotImplementedException()
             };
 
-            Image image = ImageSharpLoader.Load(bitmap.Binary);
+            Image image = DecodeLoader.Load(bitmap.Binary);
 
             image.Mutate(x => x.RotateFlip(rotateModeImgSharp, flipModeImgSharp));
 
@@ -1536,7 +1539,7 @@ namespace IronSoftware.Drawing
         {
 
             //this casting will crate new object
-            Image image = ImageSharpLoader.Load(bitmap.Binary);
+            Image image = DecodeLoader.Load(bitmap.Binary);
             Rectangle rectangle = Rectangle;
             var brush = new SolidBrush(color);
 #if NET8_0_OR_GREATER
@@ -2126,7 +2129,7 @@ namespace IronSoftware.Drawing
                     var format = bitmap.Format;
                     if (format is not TiffFormat && format is not GifFormat)
                     {
-                        return ImageSharpLoader.Load(bitmap.Binary);
+                        return DecodeLoader.Load(bitmap.Binary);
                     }
                 }
 
@@ -2187,7 +2190,7 @@ namespace IronSoftware.Drawing
                     var format = bitmap.Format;
                     if (format is not TiffFormat && format is not GifFormat)
                     {
-                        return ImageSharpLoader.Load<T>(bitmap.Binary);
+                        return DecodeLoader.Load<T>(bitmap.Binary);
                     }
                    
                 }
@@ -3441,12 +3444,12 @@ namespace IronSoftware.Drawing
                     Image img;
                     if (preserveOriginalFormat)
                     {
-                        img = ImageSharpLoader.Load(Binary);
+                        img = DecodeLoader.Load(Binary);
                     }
                     else
                     {
                         PreserveOriginalFormat = preserveOriginalFormat;
-                        img = ImageSharpLoader.Load<Rgba32>(Binary);
+                        img = DecodeLoader.Load<Rgba32>(Binary);
                         if (Format.Name == "PNG")
                             img.Mutate(img => img.BackgroundColor(Color.White));
                     }
