@@ -41,12 +41,10 @@ Supports:
 For general support and technical inquiries, please email us at: support@ironsoftware.com</description>
 		<summary>IronSoftware.System.Drawing is an open-source solution for .NET developers to replace System.Drawing.Common with a universal and flexible library.</summary>
 		<releaseNotes>
-Features
-- Added a .NET 8 target using ImageSharp 4.1.3 and Drawing 3.1.3, enabling security fixes including CVE-2026-106114.
-- Updated SixLabors.ImageSharp to 3.2.0 (Drawing 2.2.0) for .NET 6 and 4.1.3 (Drawing 3.1.3) for .NET 8. .NET Standard 2.0 stays on 2.1.13.
 Security
-- .NET Standard 2.0 / .NET Framework: AnyBitmap now rejects malformed BigTIFF files that make ImageSharp 2.1.13 loop forever (CVE-2026-106116).
-- Added ImageSharpLoader, a drop-in replacement for SixLabors.ImageSharp Image.Load that applies the same check. Use it instead of Image.Load on untrusted data.
+- Updated SixLabors.ImageSharp to 4.1.4 for .NET 8 and 3.2.1 for .NET 6. This fixes five ImageSharp advisories published on 2026-11-24 (none has a CVE): GHSA-hh64-22wf-5398 (a self-referencing JPEG-compressed TIFF strip crashes the process with a stack overflow), GHSA-728h-j83x-rx28 (oversized BMP/ICO/CUR palette allocation), GHSA-44ch-5xxf-8g8f (PNG legacy EXIF/IPTC profile memory exhaustion or stall), GHSA-29m3-m8cq-vcwf (TIFF tile buffer overflow in fax decoding) and GHSA-rqf5-2vx8-xhrm (EXR RLE/B44 decoders return uninitialized memory).
+- .NET Standard 2.0 / .NET Framework stays on ImageSharp 2.1.13, which is still affected by GHSA-hh64-22wf-5398, GHSA-728h-j83x-rx28 and GHSA-44ch-5xxf-8g8f. Six Labors has not released a 2.x fix. The BigTIFF guard from 2026.11.5 (CVE-2026-106116) still applies there; use ImageSharpLoader instead of Image.Load on untrusted data.
+- Applications can take this fix without a new IronPDF, IronOCR, IronBarCode or other Iron Software product release by adding a direct PackageReference to IronSoftware.System.Drawing 2026.11.6.
 		</releaseNotes>
 		<copyright>Copyright © Iron Software 2022-2026</copyright>
 		<tags>Images, Bitmap, SkiaSharp, SixLabors, BitMiracle, Maui, SVG, TIFF, TIF, GIF, JPEG, PNG, Color, Rectangle, Drawing, C#, VB.NET, ASPX, create, render, generate, standard, netstandard2.0, core, netcore</tags>
@@ -60,13 +58,13 @@ Security
 			</group>
 			<group targetFramework="net60">
 				<dependency id="IronSoftware.Drawing.Abstractions" version="2026.1.2" />
-				<dependency id="SixLabors.ImageSharp" version="3.2.0" exclude="Build,Analyzers" />
+				<dependency id="SixLabors.ImageSharp" version="3.2.1" exclude="Build,Analyzers" />
 				<dependency id="SixLabors.ImageSharp.Drawing" version="2.2.0" exclude="Build,Analyzers" />
 				<dependency id="BitMiracle.LibTiff.NET" version="2.4.649" />
 			</group>
 			<group targetFramework="net80">
 				<dependency id="IronSoftware.Drawing.Abstractions" version="2026.1.2" />
-				<dependency id="SixLabors.ImageSharp" version="4.1.3" exclude="Build,Analyzers" />
+				<dependency id="SixLabors.ImageSharp" version="4.1.4" exclude="Build,Analyzers" />
 				<dependency id="SixLabors.ImageSharp.Drawing" version="3.1.3" exclude="Build,Analyzers" />
 				<dependency id="BitMiracle.LibTiff.NET" version="2.4.649" />
 			</group>
