@@ -48,9 +48,11 @@ Breaking Changes
 - On .NET Framework, SVG loading uses Svg.Skia 5.2.3 instead of SkiaSharp.Svg 1.60 (which does not work with SkiaSharp 4); install Svg.Skia 5.x (tested with 5.2.3) to load SVG files
 - All targets: HorizontalResolution/VerticalResolution now round pixels-per-metre (PNG, BMP) and pixels-per-centimetre (TIFF) values to the nearest DPI. Previously PNG values were rounded up and multi-page TIFF values were truncated, and multi-page TIFFs ignored ResolutionUnit=cm. For example, a 72 DPI PNG (2835 px/m) now reports 72 instead of 73, and a 96 DPI multi-page TIFF stored per centimetre reports 96 instead of 37. Code that compared these values with the old results may see different numbers.
 Features
-- Added a .NET 8 target using ImageSharp 4.1.3 and Drawing 3.1.3, enabling security fixes including CVE-2026-106114.
-- Updated SixLabors.ImageSharp to 3.2.0 (Drawing 2.2.0) for .NET 6 and 4.1.3 (Drawing 3.1.3) for .NET 8. .NET Standard 2.0 stays on 2.1.13.
+- Added a .NET 8 target using ImageSharp 4.1.4 and Drawing 3.1.3, enabling security fixes including CVE-2026-106114.
+- Updated SixLabors.ImageSharp to 3.2.1 (Drawing 2.2.0) for .NET 6 and 4.1.4 (Drawing 3.1.3) for .NET 8. .NET Standard 2.0 stays on 2.1.13.
 Security
+- Updated SixLabors.ImageSharp to 4.1.4 for .NET 8 and 3.2.1 for .NET 6 (as in 2026.11.6). This fixes five ImageSharp advisories published on 2026-11-24 (none has a CVE): GHSA-hh64-22wf-5398 (a self-referencing JPEG-compressed TIFF strip crashes the process with a stack overflow), GHSA-728h-j83x-rx28 (oversized BMP/ICO/CUR palette allocation), GHSA-44ch-5xxf-8g8f (PNG legacy EXIF/IPTC profile memory exhaustion or stall), GHSA-29m3-m8cq-vcwf (TIFF tile buffer overflow in fax decoding) and GHSA-rqf5-2vx8-xhrm (EXR RLE/B44 decoders return uninitialized memory).
+- .NET Framework no longer uses ImageSharp at run time and is not affected by these advisories. .NET Standard 2.0 stays on ImageSharp 2.1.13, which is still affected by GHSA-hh64-22wf-5398, GHSA-728h-j83x-rx28 and GHSA-44ch-5xxf-8g8f; Six Labors has not released a 2.x fix.
 - .NET Standard 2.0: AnyBitmap now rejects malformed BigTIFF files that make ImageSharp 2.1.13 loop forever (CVE-2026-106116). .NET Framework decodes TIFF with BitMiracle.LibTiff.NET and is not affected.
 - Added ImageSharpLoader, a drop-in replacement for SixLabors.ImageSharp Image.Load that applies the same check. Use it instead of Image.Load on untrusted data. On .NET Framework it needs SixLabors.ImageSharp 2.x referenced by the app.
 Dependencies
@@ -87,13 +89,13 @@ Dependencies
 			</group>
 			<group targetFramework="net60">
 				<dependency id="IronSoftware.Drawing.Abstractions" version="2026.1.2" />
-				<dependency id="SixLabors.ImageSharp" version="3.2.0" exclude="Build,Analyzers" />
+				<dependency id="SixLabors.ImageSharp" version="3.2.1" exclude="Build,Analyzers" />
 				<dependency id="SixLabors.ImageSharp.Drawing" version="2.2.0" exclude="Build,Analyzers" />
 				<dependency id="BitMiracle.LibTiff.NET" version="2.4.649" />
 			</group>
 			<group targetFramework="net80">
 				<dependency id="IronSoftware.Drawing.Abstractions" version="2026.1.2" />
-				<dependency id="SixLabors.ImageSharp" version="4.1.3" exclude="Build,Analyzers" />
+				<dependency id="SixLabors.ImageSharp" version="4.1.4" exclude="Build,Analyzers" />
 				<dependency id="SixLabors.ImageSharp.Drawing" version="3.1.3" exclude="Build,Analyzers" />
 				<dependency id="BitMiracle.LibTiff.NET" version="2.4.649" />
 			</group>
