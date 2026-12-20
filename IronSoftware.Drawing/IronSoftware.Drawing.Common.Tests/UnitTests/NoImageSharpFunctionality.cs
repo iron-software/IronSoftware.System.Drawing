@@ -65,14 +65,29 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
             }
         }
 
+        // The AppDomain only loads assemblies, their configs and native libraries. Other tests run in parallel and write
+        // and delete scratch files (result.png, ...) in this same output folder, so copy only those file types, and skip
+        // a file that is deleted between the listing and the copy.
+        private static readonly string[] CopiedExtensions = { ".dll", ".exe", ".config", ".json" };
+
         private static void CopyFolder(string from, string to)
         {
             Directory.CreateDirectory(to);
             foreach (string file in Directory.GetFiles(from))
             {
-                if (!Path.GetFileName(file).StartsWith("SixLabors.ImageSharp", StringComparison.OrdinalIgnoreCase))
+                string name = Path.GetFileName(file);
+                if (name.StartsWith("SixLabors.ImageSharp", StringComparison.OrdinalIgnoreCase)
+                    || !CopiedExtensions.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase))
                 {
-                    File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+                    continue;
+                }
+
+                try
+                {
+                    File.Copy(file, Path.Combine(to, name));
+                }
+                catch (FileNotFoundException)
+                {
                 }
             }
 
