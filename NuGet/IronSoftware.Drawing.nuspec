@@ -42,7 +42,7 @@ For general support and technical inquiries, please email us at: support@ironsof
 		<summary>IronSoftware.System.Drawing is an open-source solution for .NET developers to replace System.Drawing.Common with a universal and flexible library.</summary>
 		<releaseNotes>
 Breaking Changes
-- .NET Framework 4.6.2+ now has its own build on SkiaSharp and BitMiracle.LibTiff.NET, with no SixLabors.ImageSharp dependency (ImageSharp 2.x is end-of-life).
+- .NET Framework 4.6.2+ now has its own build on SkiaSharp and BitMiracle.LibTiff.NET, with no SixLabors.ImageSharp dependency (ImageSharp 2.x is end-of-life). As before, a truncated PNG fails to load, while truncated JPEG, GIF, WebP and BMP files load the part that was read.
 - .NET Framework: the implicit conversions to and from SixLabors.ImageSharp types, and ImageSharpLoader, need the app to reference SixLabors.ImageSharp 2.x (2.1.13 recommended).
 - .NET Framework: apps using Iron Software products built against earlier versions of this package (up to IronPdf 2026.12.1, IronOcr 2026.12.2, IronBarCode 2026.12.4, IronXL 2026.12.1 and IronWord 2026.12.1) must reference SixLabors.ImageSharp 2.1.13, and SixLabors.ImageSharp.Drawing 1.0.0 for IronOcr and IronBarCode.
 - .NET Framework: loading SVG files needs Svg.Skia 5.x (tested with 5.2.3) instead of SkiaSharp.Svg.

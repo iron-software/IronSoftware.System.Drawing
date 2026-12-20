@@ -31,6 +31,53 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
             task.GetAwaiter().GetResult();
         }
 
+        // A PNG cut short must fail to load on every target. ImageSharp (netstandard2.0, .NET 8) rejects it; the .NET
+        // Framework build decodes with SkiaSharp, which returned the readable rows as a partial image instead, so a
+        // caller such as IronOcr got partial OCR text from a broken file (IronOcr 2027.1 RC, finding F-1).
+        [TheoryWithAutomaticDisplayName]
+        [InlineData("24_bit.png", 3)]
+        [InlineData("24_bit.png", 2)]
+        [InlineData("32_bit_transparent.png", 3)]
+        [InlineData("2_bit.png", 2)]
+        public void TruncatedPng_IsRejected(string file, int keepOneIn)
+        {
+            byte[] png = File.ReadAllBytes(GetRelativeFilePath(file));
+            byte[] truncated = png.Take(png.Length / keepOneIn).ToArray();
+
+            // AnyBitmap decodes lazily, so read Width to force the decode.
+            Assert.Throws<NotSupportedException>(() => AnyBitmap.FromBytes(truncated).Width);
+        }
+
+        [FactWithAutomaticDisplayName]
+        public void TruncatedPng_IsRejected_FromFile()
+        {
+            byte[] png = File.ReadAllBytes(GetRelativeFilePath("24_bit.png"));
+            string path = Path.Combine(Path.GetTempPath(), $"truncated-{Guid.NewGuid():N}.png");
+            File.WriteAllBytes(path, png.Take(png.Length / 3).ToArray());
+            try
+            {
+                Assert.Throws<NotSupportedException>(() => AnyBitmap.FromFile(path).Width);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        // ImageSharp decodes the readable part of a truncated JPEG or GIF on every target, and so does SkiaSharp, so
+        // these still load (as they always have) - only PNG is rejected.
+        [TheoryWithAutomaticDisplayName]
+        [InlineData("DW-26 Jpg300Input.jpg", 2550, 3300)]
+        [InlineData("animated_qr.gif", 250, 275)]
+        public void TruncatedJpegOrGif_StillLoads(string file, int width, int height)
+        {
+            byte[] image = File.ReadAllBytes(GetRelativeFilePath(file));
+            var bitmap = AnyBitmap.FromBytes(image.Take(image.Length / 2).ToArray());
+
+            Assert.Equal(width, bitmap.Width);
+            Assert.Equal(height, bitmap.Height);
+        }
+
         [TheoryWithAutomaticDisplayName]
         [InlineData(false)]
         [InlineData(true)]
