@@ -2436,25 +2436,9 @@ namespace IronSoftware.Drawing
         {
             try
             {
-                SKBitmap result = null;
-                try
-                {
-                    result = SKBitmap.Decode(bitmap.Binary);
-                }
-                catch
-                {
-                    // Exception can be ignored here because the input image may be in TIFF format.
-                    // TIFF format images are handled elsewhere after this catch block. Therefore, 
-                    // it's expected that decoding may fail here and it's safe to continue execution.
-                }
-
-                if (result != null)
-                {
-                    ThrowIfTruncatedPng(bitmap.Binary, result);
-                    return SKImage.FromBitmap(result);
-                }
-
-                return OpenTiffToSKImage(bitmap);
+                // SkiaSharp cannot decode TIFF, so that is what is left when it does not return a bitmap.
+                SKBitmap result = DecodeWithSkiaSharp(bitmap.Binary);
+                return result != null ? SKImage.FromBitmap(result) : OpenTiffToSKImage(bitmap);
             }
             catch (DllNotFoundException e)
             {
@@ -2513,25 +2497,8 @@ namespace IronSoftware.Drawing
         {
             try
             {
-                SKBitmap result = null;
-                try
-                {
-                    result = SKBitmap.Decode(bitmap.Binary);
-                }
-                catch
-                {
-                    // Exception can be ignored here because the input image may be in TIFF format.
-                    // TIFF format images are handled elsewhere after this catch block. Therefore, 
-                    // it's expected that decoding may fail here and it's safe to continue execution.
-                }
-
-                if (result != null)
-                {
-                    ThrowIfTruncatedPng(bitmap.Binary, result);
-                    return result;
-                }
-
-                return OpenTiffToSKBitmap(bitmap);
+                // SkiaSharp cannot decode TIFF, so that is what is left when it does not return a bitmap.
+                return DecodeWithSkiaSharp(bitmap.Binary) ?? OpenTiffToSKBitmap(bitmap);
             }
             catch (DllNotFoundException e)
             {
@@ -3050,28 +3017,47 @@ namespace IronSoftware.Drawing
             return "image/unknown";
         }
 
-        private static readonly byte[] PngSignature = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
-        private static readonly byte[] PngEndChunk = { 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82 };
-
         /// <summary>
-        /// SKBitmap.Decode returns the rows it could read from a PNG that is cut short, without reporting it. Loading
-        /// such a PNG fails, so the SkiaSharp casts must fail too. SKBitmap.Decode hides the decoder's result, so decode
-        /// again to get it, but only when the PNG does not finish with its end chunk; a complete file costs nothing extra.
+        /// Decodes like SKBitmap.Decode, except that a PNG with missing image data throws. SKBitmap.Decode returns the
+        /// rows it could read and does not report it, while loading such a PNG fails on every target. Other formats keep
+        /// the partial image.
         /// </summary>
-        private static void ThrowIfTruncatedPng(byte[] data, SKBitmap decoded)
+        /// <returns>The bitmap, or null when SkiaSharp cannot decode the data (for example TIFF).</returns>
+        private static SKBitmap DecodeWithSkiaSharp(byte[] data)
         {
-            if (!data.AsSpan().StartsWith(PngSignature) || data.AsSpan().EndsWith(PngEndChunk))
-            {
-                return;
-            }
-
             using SKData skData = SKData.CreateCopy(data);
             using SKCodec codec = SKCodec.Create(skData);
-            if (codec?.GetPixels(decoded.Info, decoded.GetPixels()) == SKCodecResult.IncompleteInput)
+            if (codec == null)
             {
-                decoded.Dispose();
-                throw new NotSupportedException("Image cannot be loaded. The PNG data is incomplete.");
+                return null;
             }
+
+            SKImageInfo info = codec.Info;
+            if (info.AlphaType == SKAlphaType.Unpremul)
+            {
+                info.AlphaType = SKAlphaType.Premul;
+            }
+
+            // SKBitmap.Decode drops the colour space in SkiaSharp 2 and keeps it from SkiaSharp 3 on. The app decides
+            // which version is loaded, so check at run time.
+            if (typeof(SKBitmap).Assembly.GetName().Version.Major < 3)
+            {
+                info.ColorSpace = null;
+            }
+
+            var bitmap = new SKBitmap(info);
+            SKCodecResult result = codec.GetPixels(info, bitmap.GetPixels());
+            bool incomplete = result == SKCodecResult.IncompleteInput;
+            bool isPng = codec.EncodedFormat == SKEncodedImageFormat.Png;
+            if (result == SKCodecResult.Success || (incomplete && !isPng))
+            {
+                return bitmap;
+            }
+
+            bitmap.Dispose();
+            return incomplete
+                ? throw new NotSupportedException("Image cannot be loaded. The PNG data is incomplete.")
+                : null;
         }
 
         private static SKImage OpenTiffToSKImage(AnyBitmap anyBitmap)

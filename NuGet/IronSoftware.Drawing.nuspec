@@ -54,7 +54,7 @@ Security
 - .NET Framework: image dimensions are checked before pixel memory is allocated, and colour reduction can no longer loop forever.
 Dependencies
 - .NET Framework: adds SkiaSharp 4.153.3 and SixLabors.Fonts 1.0.0; removes SixLabors.ImageSharp and SixLabors.ImageSharp.Drawing.
-- .NET Standard 2.0 / .NET Framework: requires System.Memory 4.6.3, System.Buffers 4.6.1, System.Numerics.Vectors 4.6.1 and System.Runtime.CompilerServices.Unsafe 6.1.2. Raise lower direct references to avoid NU1605; non-SDK projects need binding redirects.
+- .NET Standard 2.0 / .NET Framework: requires System.Memory 4.6.3, System.Buffers 4.6.1, System.Numerics.Vectors 4.6.1 and System.Runtime.CompilerServices.Unsafe 6.1.2. Raise lower direct references to avoid NU1605; non-SDK .NET Framework projects need binding redirects to assembly versions System.Memory 4.0.5.0, System.Buffers 4.0.5.0, System.Numerics.Vectors 4.1.6.0 and System.Runtime.CompilerServices.Unsafe 6.0.3.0.
 		</releaseNotes>
 		<copyright>Copyright © Iron Software 2022-2026</copyright>
 		<tags>Images, Bitmap, SkiaSharp, SixLabors, BitMiracle, Maui, SVG, TIFF, TIF, GIF, JPEG, PNG, Color, Rectangle, Drawing, C#, VB.NET, ASPX, create, render, generate, standard, netstandard2.0, core, netcore</tags>

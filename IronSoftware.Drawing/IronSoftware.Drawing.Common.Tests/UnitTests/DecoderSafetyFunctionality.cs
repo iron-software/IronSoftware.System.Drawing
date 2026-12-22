@@ -79,6 +79,21 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
             Assert.Throws<NotSupportedException>(() => { using SKImage image = AnyBitmap.FromBytes(truncated); });
         }
 
+        // The end chunk does not prove that the image data before it is complete.
+        [TheoryWithAutomaticDisplayName]
+        [InlineData("24_bit.png")]
+        [InlineData("32_bit_transparent.png")]
+        [InlineData("2_bit.png")]
+        public void PngWithMissingDataAndEndChunk_IsRejected(string file)
+        {
+            byte[] png = File.ReadAllBytes(GetRelativeFilePath(file));
+            byte[] damaged = png.Take(png.Length / 2).Concat(png.Skip(png.Length - 12)).ToArray();
+
+            Assert.Throws<NotSupportedException>(() => AnyBitmap.FromBytes(damaged).Width);
+            Assert.Throws<NotSupportedException>(() => { using SKBitmap bitmap = AnyBitmap.FromBytes(damaged); });
+            Assert.Throws<NotSupportedException>(() => { using SKImage image = AnyBitmap.FromBytes(damaged); });
+        }
+
         // A PNG that only lost its end chunk still has every pixel, so the completeness check must let it through.
         [FactWithAutomaticDisplayName]
         public void PngWithoutEndChunk_CastToSkiaSharp_StillLoads()
@@ -91,12 +106,16 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
             Assert.Equal(expected.Bytes, bitmap.Bytes);
         }
 
-        // A complete PNG must still give exactly what SKBitmap.Decode gives.
+        // A complete image must still give exactly what SKBitmap.Decode gives, including the colour space.
         [TheoryWithAutomaticDisplayName]
         [InlineData("24_bit.png")]
         [InlineData("32_bit_transparent.png")]
         [InlineData("2_bit.png")]
-        public void CompletePng_CastToSkiaSharp_MatchesSkiaSharpDecode(string file)
+        [InlineData("DW-26 Png300Input.png")] // iCCP profile
+        [InlineData("DW-26 Png96Input.png")] // sRGB + gAMA
+        [InlineData("DW-26 Jpg300Input.jpg")]
+        [InlineData("animated_qr.gif")]
+        public void CompleteImage_CastToSkiaSharp_MatchesSkiaSharpDecode(string file)
         {
             byte[] png = File.ReadAllBytes(GetRelativeFilePath(file));
             using SKBitmap expected = SKBitmap.Decode(png);
