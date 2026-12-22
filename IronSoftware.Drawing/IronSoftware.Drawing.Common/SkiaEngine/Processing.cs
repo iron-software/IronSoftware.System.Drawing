@@ -167,6 +167,11 @@ namespace IronSoftware.Drawing.SkiaEngine
                     throw new InvalidOperationException("SkiaSharp could not read the resized pixels.");
                 }
             }
+            catch (Exception e) when (AnyBitmap.IsSkiaSharpNativeMissing(e))
+            {
+                // A TIFF is read without SkiaSharp, so resizing can be the first call that needs libSkiaSharp.
+                throw AnyBitmap.SkiaSharpNativeMissing(e);
+            }
             finally
             {
                 sourceHandle.Free();

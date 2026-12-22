@@ -2946,8 +2946,13 @@ namespace IronSoftware.Drawing
         private const string SkiaSharpNativeMessage = "The SkiaSharp native library (libSkiaSharp) could not be loaded. " +
             "Make sure the libSkiaSharp.dll from the SkiaSharp.NativeAssets.Win32 NuGet package, in the same version as SkiaSharp, is deployed with your application and matches the process architecture.";
 
-        private static DllNotFoundException SkiaSharpNativeMissing(Exception e)
+        internal static DllNotFoundException SkiaSharpNativeMissing(Exception e)
         {
+            if (e is DllNotFoundException && e.Message.StartsWith(SkiaSharpNativeMessage, StringComparison.Ordinal))
+            {
+                e = e.InnerException; // SkiaEngine already reported it; do not nest the same message twice.
+            }
+
             return new DllNotFoundException($"{SkiaSharpNativeMessage} {e.GetBaseException().Message}", e);
         }
 
@@ -2955,7 +2960,7 @@ namespace IronSoftware.Drawing
         /// SkiaSharp reports a libSkiaSharp.dll that is missing, for another architecture or from another SkiaSharp version
         /// (InvalidOperationException) as the cause of a TypeInitializationException.
         /// </summary>
-        private static bool IsSkiaSharpNativeMissing(Exception e)
+        internal static bool IsSkiaSharpNativeMissing(Exception e)
         {
             bool fromSkiaSharp = false;
             for (; e != null; e = e.InnerException)

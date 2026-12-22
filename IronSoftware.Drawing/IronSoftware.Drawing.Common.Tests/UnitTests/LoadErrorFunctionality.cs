@@ -86,7 +86,7 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
                 string[] lines = process.StandardOutput.ReadToEnd().Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries);
                 process.WaitForExit();
 
-                Assert.Equal(new[] { "load", "cast to SKBitmap", "cast to SKImage", "export", "svg" }, lines.Select(l => l.Split(':')[0]));
+                Assert.Equal(new[] { "load", "cast to SKBitmap", "cast to SKImage", "export", "svg", "resize tiff", "multi-frame tiff", "multi-frame gif", "rotate", "redact" }, lines.Select(l => l.Split(':')[0]));
                 Assert.All(lines, line => Assert.Contains(": DllNotFoundException: The SkiaSharp native library (libSkiaSharp) could not be loaded.", line));
                 Assert.All(lines, line => Assert.Contains(reason, line));
             }
@@ -111,6 +111,14 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
             Report("cast to SKImage", () => { SkiaSharp.SKImage image = AnyBitmap.FromBytes(png); });
             Report("export", () => new AnyBitmap(5, 5).ExportBytes(AnyBitmap.ImageFormat.Jpeg));
             Report("svg", () => AnyBitmap.FromFile("image.svg"));
+
+            // LibTiff reads a TIFF without SkiaSharp, so here the first call that needs libSkiaSharp is the one after loading.
+            AnyBitmap tiff = AnyBitmap.FromBytes(new AnyBitmap(5, 5).ExportBytes(AnyBitmap.ImageFormat.Tiff));
+            Report("resize tiff", () => _ = new AnyBitmap(tiff, 9, 9));
+            Report("multi-frame tiff", () => AnyBitmap.CreateMultiFrameTiff(new[] { "image.png" }));
+            Report("multi-frame gif", () => AnyBitmap.CreateMultiFrameGif(new[] { "image.png" }));
+            Report("rotate", () => AnyBitmap.FromBytes(png).RotateFlip(AnyBitmap.RotateMode.Rotate90, AnyBitmap.FlipMode.None));
+            Report("redact", () => AnyBitmap.FromBytes(png).Redact(new Rectangle(0, 0, 2, 2), Color.Red));
         }
 
         private static void Report(string name, Action action)
