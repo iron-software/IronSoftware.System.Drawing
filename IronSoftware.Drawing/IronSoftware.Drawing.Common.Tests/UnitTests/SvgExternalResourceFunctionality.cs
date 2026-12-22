@@ -74,8 +74,9 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
                         client.GetStream().Write(reply, 0, reply.Length);
                     }
                 }
-                catch (Exception e) when (e is SocketException || e is IOException || e is ObjectDisposedException)
+                catch (Exception e) when (e is SocketException || e is IOException || e is InvalidOperationException)
                 {
+                    // The listener was stopped: while waiting (SocketException) or between two requests (InvalidOperationException).
                 }
             });
 

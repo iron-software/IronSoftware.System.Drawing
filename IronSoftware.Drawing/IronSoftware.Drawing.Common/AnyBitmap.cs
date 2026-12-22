@@ -412,7 +412,7 @@ namespace IronSoftware.Drawing
 #if NETFRAMEWORK
             catch (Exception e) when (IsSkiaSharpNativeMissing(e))
             {
-                throw new DllNotFoundException(SkiaSharpNativeMessage, e);
+                throw SkiaSharpNativeMissing(e);
             }
 #endif
             catch (DllNotFoundException e)
@@ -2449,7 +2449,7 @@ namespace IronSoftware.Drawing
 #if NETFRAMEWORK
             catch (Exception e) when (IsSkiaSharpNativeMissing(e))
             {
-                throw new DllNotFoundException(SkiaSharpNativeMessage, e);
+                throw SkiaSharpNativeMissing(e);
             }
 #endif
             catch (DllNotFoundException e)
@@ -2515,7 +2515,7 @@ namespace IronSoftware.Drawing
 #if NETFRAMEWORK
             catch (Exception e) when (IsSkiaSharpNativeMissing(e))
             {
-                throw new DllNotFoundException(SkiaSharpNativeMessage, e);
+                throw SkiaSharpNativeMissing(e);
             }
 #endif
             catch (DllNotFoundException e)
@@ -2922,9 +2922,9 @@ namespace IronSoftware.Drawing
                     .ToArray(), preserveOriginalFormat);
             }
 #if NETFRAMEWORK
-            catch (DllNotFoundException e) when (e.Message.StartsWith(SvgSkiaInstallMessage, StringComparison.Ordinal) || e.Message == SkiaSharpNativeMessage)
+            catch (DllNotFoundException e) when (e.Message.StartsWith(SvgSkiaInstallMessage, StringComparison.Ordinal) || e.Message.StartsWith(SkiaSharpNativeMessage, StringComparison.Ordinal))
             {
-                // Svg.Skia is missing or an incompatible version, or libSkiaSharp is missing; DecodeSVG's message already says so.
+                // Svg.Skia is missing or an incompatible version, or libSkiaSharp is missing or incompatible; DecodeSVG's message already says so.
                 throw;
             }
 #endif
@@ -2944,16 +2944,26 @@ namespace IronSoftware.Drawing
         private const string SvgSkiaInstallMessage = "Please install Svg.Skia 5.2.3 or a later 5.x version from NuGet to load SVG images on .NET Framework.";
 
         private const string SkiaSharpNativeMessage = "The SkiaSharp native library (libSkiaSharp) could not be loaded. " +
-            "Make sure libSkiaSharp.dll is deployed with your application (it comes from the SkiaSharp.NativeAssets.Win32 NuGet package) and matches the process architecture.";
+            "Make sure the libSkiaSharp.dll from the SkiaSharp.NativeAssets.Win32 NuGet package, in the same version as SkiaSharp, is deployed with your application and matches the process architecture.";
 
-        /// <summary>SkiaSharp reports a missing or wrong-architecture libSkiaSharp.dll as the cause of a TypeInitializationException.</summary>
+        private static DllNotFoundException SkiaSharpNativeMissing(Exception e)
+        {
+            return new DllNotFoundException($"{SkiaSharpNativeMessage} {e.GetBaseException().Message}", e);
+        }
+
+        /// <summary>
+        /// SkiaSharp reports a libSkiaSharp.dll that is missing, for another architecture or from another SkiaSharp version
+        /// (InvalidOperationException) as the cause of a TypeInitializationException.
+        /// </summary>
         private static bool IsSkiaSharpNativeMissing(Exception e)
         {
             bool fromSkiaSharp = false;
             for (; e != null; e = e.InnerException)
             {
                 fromSkiaSharp |= e is TypeInitializationException t && t.TypeName.StartsWith("SkiaSharp.", StringComparison.Ordinal);
-                if (e is DllNotFoundException or BadImageFormatException && (fromSkiaSharp || e.Message.Contains("libSkiaSharp")))
+                bool namesLibrary = e.Message.Contains("libSkiaSharp");
+                if ((e is DllNotFoundException or BadImageFormatException && (fromSkiaSharp || namesLibrary))
+                    || (e is InvalidOperationException && fromSkiaSharp && namesLibrary))
                 {
                     return true;
                 }
@@ -2972,7 +2982,7 @@ namespace IronSoftware.Drawing
 #if NETFRAMEWORK
             catch (Exception e) when (IsSkiaSharpNativeMissing(e))
             {
-                throw new DllNotFoundException(SkiaSharpNativeMessage, e);
+                throw SkiaSharpNativeMissing(e);
             }
 #endif
             catch (DllNotFoundException e)
@@ -3523,7 +3533,7 @@ namespace IronSoftware.Drawing
 #if NETFRAMEWORK
                 catch (Exception e) when (IsSkiaSharpNativeMissing(e))
                 {
-                    throw new DllNotFoundException(SkiaSharpNativeMessage, e);
+                    throw SkiaSharpNativeMissing(e);
                 }
 #endif
                 catch (DllNotFoundException e)

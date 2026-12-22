@@ -47,8 +47,10 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
         /// Runs in a new process: this one has libSkiaSharp loaded already, so removing the file would change nothing.
         /// The small exe built here only calls <see cref="MissingNativeProbe.Run"/> from a copy of the test folder.
         /// </summary>
-        [FactWithAutomaticDisplayName]
-        public void MissingLibSkiaSharp_IsNamedInTheError()
+        [TheoryWithAutomaticDisplayName]
+        [InlineData(false, "Unable to load library 'libSkiaSharp'")]
+        [InlineData(true, "is incompatible with this version of SkiaSharp")]
+        public void MissingOrOldLibSkiaSharp_IsNamedInTheError(bool old, string reason)
         {
             string source = AppDomain.CurrentDomain.BaseDirectory;
             string folder = Path.Combine(Path.GetTempPath(), "IronDrawingNoNative_" + Guid.NewGuid().ToString("N"));
@@ -64,6 +66,10 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
                 string exe = Path.Combine(folder, "Probe.exe");
                 File.Copy(Path.Combine(source, testAssembly + ".config"), exe + ".config");
                 File.Copy(GetRelativeFilePath("24_bit.png"), Path.Combine(folder, "image.png"));
+                if (old)
+                {
+                    File.Copy(Path.Combine(source, "OldSkiaSharp", "libSkiaSharp.dll"), Path.Combine(folder, "libSkiaSharp.dll"));
+                }
 
                 using (var compiler = new Microsoft.CSharp.CSharpCodeProvider())
                 {
@@ -75,12 +81,14 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
                 }
 
                 var start = new System.Diagnostics.ProcessStartInfo(exe) { WorkingDirectory = folder, UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
+                start.EnvironmentVariables["PATH"] = Environment.SystemDirectory; // Windows also searches PATH, and build machines can have a libSkiaSharp.dll there.
                 using var process = System.Diagnostics.Process.Start(start);
                 string[] lines = process.StandardOutput.ReadToEnd().Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries);
                 process.WaitForExit();
 
                 Assert.Equal(new[] { "load", "cast to SKBitmap", "cast to SKImage", "export", "svg" }, lines.Select(l => l.Split(':')[0]));
                 Assert.All(lines, line => Assert.Contains(": DllNotFoundException: The SkiaSharp native library (libSkiaSharp) could not be loaded.", line));
+                Assert.All(lines, line => Assert.Contains(reason, line));
             }
             finally
             {
