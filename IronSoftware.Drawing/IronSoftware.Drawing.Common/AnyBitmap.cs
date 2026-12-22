@@ -409,6 +409,12 @@ namespace IronSoftware.Drawing
                 }
 
             }
+#if NETFRAMEWORK
+            catch (Exception e) when (IsSkiaSharpNativeMissing(e))
+            {
+                throw new DllNotFoundException(SkiaSharpNativeMessage, e);
+            }
+#endif
             catch (DllNotFoundException e)
             {
                 throw new DllNotFoundException(
@@ -2440,6 +2446,12 @@ namespace IronSoftware.Drawing
                 SKBitmap result = DecodeWithSkiaSharp(bitmap.Binary);
                 return result != null ? SKImage.FromBitmap(result) : OpenTiffToSKImage(bitmap);
             }
+#if NETFRAMEWORK
+            catch (Exception e) when (IsSkiaSharpNativeMissing(e))
+            {
+                throw new DllNotFoundException(SkiaSharpNativeMessage, e);
+            }
+#endif
             catch (DllNotFoundException e)
             {
                 throw new DllNotFoundException(
@@ -2500,6 +2512,12 @@ namespace IronSoftware.Drawing
                 // SkiaSharp cannot decode TIFF, so that is what is left when it does not return a bitmap.
                 return DecodeWithSkiaSharp(bitmap.Binary) ?? OpenTiffToSKBitmap(bitmap);
             }
+#if NETFRAMEWORK
+            catch (Exception e) when (IsSkiaSharpNativeMissing(e))
+            {
+                throw new DllNotFoundException(SkiaSharpNativeMessage, e);
+            }
+#endif
             catch (DllNotFoundException e)
             {
                 throw new DllNotFoundException(
@@ -2904,9 +2922,9 @@ namespace IronSoftware.Drawing
                     .ToArray(), preserveOriginalFormat);
             }
 #if NETFRAMEWORK
-            catch (DllNotFoundException e) when (e.Message.StartsWith(SvgSkiaInstallMessage, StringComparison.Ordinal))
+            catch (DllNotFoundException e) when (e.Message.StartsWith(SvgSkiaInstallMessage, StringComparison.Ordinal) || e.Message == SkiaSharpNativeMessage)
             {
-                // Svg.Skia is missing or an incompatible version; DecodeSVG's message already says so.
+                // Svg.Skia is missing or an incompatible version, or libSkiaSharp is missing; DecodeSVG's message already says so.
                 throw;
             }
 #endif
@@ -2923,7 +2941,26 @@ namespace IronSoftware.Drawing
         }
 
 #if NETFRAMEWORK
-        private const string SvgSkiaInstallMessage = "Please install Svg.Skia 5.x (tested with 5.2.3) from NuGet to load SVG images on .NET Framework.";
+        private const string SvgSkiaInstallMessage = "Please install Svg.Skia 5.2.3 or a later 5.x version from NuGet to load SVG images on .NET Framework.";
+
+        private const string SkiaSharpNativeMessage = "The SkiaSharp native library (libSkiaSharp) could not be loaded. " +
+            "Make sure libSkiaSharp.dll is deployed with your application (it comes from the SkiaSharp.NativeAssets.Win32 NuGet package) and matches the process architecture.";
+
+        /// <summary>SkiaSharp reports a missing or wrong-architecture libSkiaSharp.dll as the cause of a TypeInitializationException.</summary>
+        private static bool IsSkiaSharpNativeMissing(Exception e)
+        {
+            bool fromSkiaSharp = false;
+            for (; e != null; e = e.InnerException)
+            {
+                fromSkiaSharp |= e is TypeInitializationException t && t.TypeName.StartsWith("SkiaSharp.", StringComparison.Ordinal);
+                if (e is DllNotFoundException or BadImageFormatException && (fromSkiaSharp || e.Message.Contains("libSkiaSharp")))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 #endif
 
         private static SKBitmap DecodeSVG(string strInput)
@@ -2932,6 +2969,12 @@ namespace IronSoftware.Drawing
             {
                 return RenderSVG(strInput);
             }
+#if NETFRAMEWORK
+            catch (Exception e) when (IsSkiaSharpNativeMissing(e))
+            {
+                throw new DllNotFoundException(SkiaSharpNativeMessage, e);
+            }
+#endif
             catch (DllNotFoundException e)
             {
                 throw new DllNotFoundException("Please install SkiaSharp.Svg " +
@@ -2942,9 +2985,9 @@ namespace IronSoftware.Drawing
             {
                 throw new DllNotFoundException(SvgSkiaInstallMessage + " Svg.Skia is not installed.", e);
             }
-            catch (Exception e) when ((e is MissingMemberException || e is TypeLoadException) && e.Message.IndexOf("Svg.", StringComparison.Ordinal) >= 0)
+            catch (Exception e) when ((e is MissingMemberException || e is TypeLoadException || e is FileLoadException) && e.Message.IndexOf("Svg.", StringComparison.Ordinal) >= 0)
             {
-                // A different Svg.Skia major than the one this build was compiled against.
+                // An older Svg.Skia than the one this build was compiled against (FileLoadException), or a different major.
                 throw new DllNotFoundException(SvgSkiaInstallMessage + " The installed Svg.Skia version is not compatible.", e);
             }
 #endif
@@ -2963,7 +3006,14 @@ namespace IronSoftware.Drawing
 #else
             SkiaSharp.Extended.Svg.SKSvg svg = new();
 #endif
+#if NETFRAMEWORK
+            // Svg.Skia loads linked images, SVG files, stylesheets and fonts from the web and from disk by default, so an
+            // untrusted SVG could read local files or send requests from a server. Only use what is inside the SVG itself.
+            var options = new Svg.SvgDocumentLoadOptions { ExternalResources = Svg.SvgExternalResourcePolicy.SameDocumentAndDataOnly };
+            _ = svg.Load(strInput, new Svg.Model.SvgParameters(null, null, null, options));
+#else
             _ = svg.Load(strInput);
+#endif
 
             SKBitmap toBitmap = new(
                 (int)svg.Picture.CullRect.Width,
@@ -3470,6 +3520,12 @@ namespace IronSoftware.Drawing
 
                     return [img];
                 }
+#if NETFRAMEWORK
+                catch (Exception e) when (IsSkiaSharpNativeMissing(e))
+                {
+                    throw new DllNotFoundException(SkiaSharpNativeMessage, e);
+                }
+#endif
                 catch (DllNotFoundException e)
                 {
                     throw new DllNotFoundException(
@@ -3479,10 +3535,33 @@ namespace IronSoftware.Drawing
                 {
                     return tryWithLibTiff
                         ? InternalLoadTiff()
-                        : throw new NotSupportedException(
-                           "Image could not be loaded. File format is not supported.", e);
+                        : throw new NotSupportedException(LoadErrorMessage(e), e);
                 }
             });
+        }
+
+        private string LoadErrorMessage(Exception e)
+        {
+            const string message = "Image could not be loaded. ";
+            byte[] data = Binary;
+            if (data == null || data.Length == 0)
+            {
+                return message + "The image data is empty.";
+            }
+
+            IImageFormat format = null;
+            try
+            {
+                format = Format;
+            }
+            catch (Exception)
+            {
+                // Newer ImageSharp versions throw when they do not recognise the format.
+            }
+
+            return format == null
+                ? message + "File format is not supported."
+                : message + $"The {format.Name} data is damaged, incomplete or not supported: {e.Message}";
         }
 
         private void CorrectImageSharp(Image img)
