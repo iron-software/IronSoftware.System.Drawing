@@ -47,6 +47,7 @@ Breaking Changes
 - .NET Framework: apps using Iron Software products built against earlier versions of this package (up to IronPdf 2026.12.1, IronOcr 2026.12.2, IronBarCode 2026.12.4, IronXL 2026.12.1 and IronWord 2026.12.1) must reference SixLabors.ImageSharp 2.1.13, and SixLabors.ImageSharp.Drawing 1.0.0 for IronOcr and IronBarCode.
 - .NET Framework: loading SVG files needs Svg.Skia 5.x (tested with 5.2.3) instead of SkiaSharp.Svg.
 - All targets: HorizontalResolution and VerticalResolution now round to the nearest DPI (a 72 DPI PNG reports 72, not 73), and multi-page TIFFs honour ResolutionUnit=cm.
+- All targets: casting an AnyBitmap that holds a truncated PNG to SKBitmap or SKImage now throws NotSupportedException, as loading it does, instead of returning a partial image.
 Security
 - .NET 8 / .NET 6: updated SixLabors.ImageSharp to 4.1.4 / 3.2.1, fixing GHSA-hh64-22wf-5398, GHSA-728h-j83x-rx28, GHSA-44ch-5xxf-8g8f, GHSA-29m3-m8cq-vcwf and GHSA-rqf5-2vx8-xhrm.
 - .NET Framework is not affected by these advisories or by CVE-2026-106116. .NET Standard 2.0 stays on ImageSharp 2.1.13, which has no fix for GHSA-hh64-22wf-5398, GHSA-728h-j83x-rx28 or GHSA-44ch-5xxf-8g8f.

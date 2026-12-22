@@ -2436,10 +2436,10 @@ namespace IronSoftware.Drawing
         {
             try
             {
-                SKImage result = null;
+                SKBitmap result = null;
                 try
                 {
-                    result = SKImage.FromBitmap(SKBitmap.Decode(bitmap.Binary));
+                    result = SKBitmap.Decode(bitmap.Binary);
                 }
                 catch
                 {
@@ -2450,7 +2450,8 @@ namespace IronSoftware.Drawing
 
                 if (result != null)
                 {
-                    return result;
+                    ThrowIfTruncatedPng(bitmap.Binary, result);
+                    return SKImage.FromBitmap(result);
                 }
 
                 return OpenTiffToSKImage(bitmap);
@@ -2526,6 +2527,7 @@ namespace IronSoftware.Drawing
 
                 if (result != null)
                 {
+                    ThrowIfTruncatedPng(bitmap.Binary, result);
                     return result;
                 }
 
@@ -3046,6 +3048,30 @@ namespace IronSoftware.Drawing
             }
 
             return "image/unknown";
+        }
+
+        private static readonly byte[] PngSignature = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+        private static readonly byte[] PngEndChunk = { 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82 };
+
+        /// <summary>
+        /// SKBitmap.Decode returns the rows it could read from a PNG that is cut short, without reporting it. Loading
+        /// such a PNG fails, so the SkiaSharp casts must fail too. SKBitmap.Decode hides the decoder's result, so decode
+        /// again to get it, but only when the PNG does not finish with its end chunk; a complete file costs nothing extra.
+        /// </summary>
+        private static void ThrowIfTruncatedPng(byte[] data, SKBitmap decoded)
+        {
+            if (!data.AsSpan().StartsWith(PngSignature) || data.AsSpan().EndsWith(PngEndChunk))
+            {
+                return;
+            }
+
+            using SKData skData = SKData.CreateCopy(data);
+            using SKCodec codec = SKCodec.Create(skData);
+            if (codec?.GetPixels(decoded.Info, decoded.GetPixels()) == SKCodecResult.IncompleteInput)
+            {
+                decoded.Dispose();
+                throw new NotSupportedException("Image cannot be loaded. The PNG data is incomplete.");
+            }
         }
 
         private static SKImage OpenTiffToSKImage(AnyBitmap anyBitmap)

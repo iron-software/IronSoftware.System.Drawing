@@ -67,7 +67,7 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
 
         // The AppDomain only loads assemblies, their configs and native libraries. Other tests run in parallel and write
         // and delete scratch files (result.png, ...) in this same output folder, so copy only those file types, and skip
-        // a file that is deleted between the listing and the copy.
+        // a file that is deleted (FileNotFoundException) or locked by its writer (IOException) at the time of the copy.
         private static readonly string[] CopiedExtensions = { ".dll", ".exe", ".config", ".json" };
 
         private static void CopyFolder(string from, string to)
@@ -86,7 +86,7 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
                 {
                     File.Copy(file, Path.Combine(to, name));
                 }
-                catch (FileNotFoundException)
+                catch (IOException)
                 {
                 }
             }
