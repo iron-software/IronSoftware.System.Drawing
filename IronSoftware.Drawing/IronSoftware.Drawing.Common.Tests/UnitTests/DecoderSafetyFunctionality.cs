@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using SkiaSharp;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -29,6 +30,111 @@ namespace IronSoftware.Drawing.Common.Tests.UnitTests
 
             Assert.True(task.Wait(Timeout), "Decoding an oversized PNG did not finish.");
             task.GetAwaiter().GetResult();
+        }
+
+        // A PNG cut short must fail to load on every target. ImageSharp (netstandard2.0, .NET 8) rejects it; the .NET
+        // Framework build decodes with SkiaSharp, which returned the readable rows as a partial image instead, so a
+        // caller such as IronOcr got partial OCR text from a broken file (IronOcr 2027.1 RC, finding F-1).
+        [TheoryWithAutomaticDisplayName]
+        [InlineData("24_bit.png", 3)]
+        [InlineData("24_bit.png", 2)]
+        [InlineData("32_bit_transparent.png", 3)]
+        [InlineData("2_bit.png", 2)]
+        public void TruncatedPng_IsRejected(string file, int keepOneIn)
+        {
+            byte[] png = File.ReadAllBytes(GetRelativeFilePath(file));
+            byte[] truncated = png.Take(png.Length / keepOneIn).ToArray();
+
+            // AnyBitmap decodes lazily, so read Width to force the decode.
+            Assert.Throws<NotSupportedException>(() => AnyBitmap.FromBytes(truncated).Width);
+        }
+
+        [FactWithAutomaticDisplayName]
+        public void TruncatedPng_IsRejected_FromFile()
+        {
+            byte[] png = File.ReadAllBytes(GetRelativeFilePath("24_bit.png"));
+            string path = Path.Combine(Path.GetTempPath(), $"truncated-{Guid.NewGuid():N}.png");
+            File.WriteAllBytes(path, png.Take(png.Length / 3).ToArray());
+            try
+            {
+                Assert.Throws<NotSupportedException>(() => AnyBitmap.FromFile(path).Width);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        // The SkiaSharp casts decode the original bytes themselves, so they need the same rule as loading.
+        [TheoryWithAutomaticDisplayName]
+        [InlineData("24_bit.png", 3)]
+        [InlineData("32_bit_transparent.png", 3)]
+        [InlineData("2_bit.png", 2)]
+        public void TruncatedPng_CastToSkiaSharp_IsRejected(string file, int keepOneIn)
+        {
+            byte[] png = File.ReadAllBytes(GetRelativeFilePath(file));
+            byte[] truncated = png.Take(png.Length / keepOneIn).ToArray();
+
+            Assert.Throws<NotSupportedException>(() => { using SKBitmap bitmap = AnyBitmap.FromBytes(truncated); });
+            Assert.Throws<NotSupportedException>(() => { using SKImage image = AnyBitmap.FromBytes(truncated); });
+        }
+
+        // A PNG that only lost its end chunk still has every pixel, so the completeness check must let it through.
+        [FactWithAutomaticDisplayName]
+        public void PngWithoutEndChunk_CastToSkiaSharp_StillLoads()
+        {
+            byte[] png = File.ReadAllBytes(GetRelativeFilePath("24_bit.png"));
+            using SKBitmap expected = SKBitmap.Decode(png);
+
+            using SKBitmap bitmap = AnyBitmap.FromBytes(png.Take(png.Length - 12).ToArray());
+
+            Assert.Equal(expected.Bytes, bitmap.Bytes);
+        }
+
+        // A complete PNG must still give exactly what SKBitmap.Decode gives.
+        [TheoryWithAutomaticDisplayName]
+        [InlineData("24_bit.png")]
+        [InlineData("32_bit_transparent.png")]
+        [InlineData("2_bit.png")]
+        public void CompletePng_CastToSkiaSharp_MatchesSkiaSharpDecode(string file)
+        {
+            byte[] png = File.ReadAllBytes(GetRelativeFilePath(file));
+            using SKBitmap expected = SKBitmap.Decode(png);
+
+            using SKBitmap bitmap = AnyBitmap.FromBytes(png);
+            using SKImage image = AnyBitmap.FromBytes(png);
+
+            Assert.Equal(expected.Info, bitmap.Info);
+            Assert.Equal(expected.Bytes, bitmap.Bytes);
+            Assert.Equal(expected.Width, image.Width);
+            Assert.Equal(expected.Height, image.Height);
+        }
+
+        [TheoryWithAutomaticDisplayName]
+        [InlineData("DW-26 Jpg300Input.jpg", 2550, 3300)]
+        [InlineData("animated_qr.gif", 250, 275)]
+        public void TruncatedJpegOrGif_CastToSkiaSharp_StillLoads(string file, int width, int height)
+        {
+            byte[] image = File.ReadAllBytes(GetRelativeFilePath(file));
+
+            using SKBitmap bitmap = AnyBitmap.FromBytes(image.Take(image.Length / 2).ToArray());
+
+            Assert.Equal(width, bitmap.Width);
+            Assert.Equal(height, bitmap.Height);
+        }
+
+        // ImageSharp decodes the readable part of a truncated JPEG or GIF on every target, and so does SkiaSharp, so
+        // these still load (as they always have) - only PNG is rejected.
+        [TheoryWithAutomaticDisplayName]
+        [InlineData("DW-26 Jpg300Input.jpg", 2550, 3300)]
+        [InlineData("animated_qr.gif", 250, 275)]
+        public void TruncatedJpegOrGif_StillLoads(string file, int width, int height)
+        {
+            byte[] image = File.ReadAllBytes(GetRelativeFilePath(file));
+            var bitmap = AnyBitmap.FromBytes(image.Take(image.Length / 2).ToArray());
+
+            Assert.Equal(width, bitmap.Width);
+            Assert.Equal(height, bitmap.Height);
         }
 
         [TheoryWithAutomaticDisplayName]
