@@ -119,7 +119,9 @@ namespace IronSoftware.Drawing
                         if (_binary == null || IsDirty)
                         {
                             //Which mean we need to update _binary to sync with the image
-                            using var stream = new MemoryStream();
+                            using var stream = _streamedFromTiff
+                                ? new MemoryStream()
+                                : new MemoryStream(EstimateDefaultEncodedCapacity());
 
                             if (_streamedFromTiff)
                             {
@@ -143,6 +145,40 @@ namespace IronSoftware.Drawing
             {
                 _binary = value;
             }
+        }
+
+        /// <summary>
+        /// The <see cref="ImageFormat"/> that <see cref="Binary"/> holds, or would hold once read, without encoding
+        /// anything. When the original bytes are held and still in sync, their header is sniffed (as
+        /// <see cref="GetImageFormat()"/> does). Otherwise reading <see cref="Binary"/> would re-encode the image with
+        /// the default encoder: multi-page TIFF for a bitmap streamed from a TIFF file, else 32-bit BMP.
+        /// </summary>
+        private ImageFormat GetBinaryFormatWithoutEncoding()
+        {
+            if (_binary == null)
+            {
+                // Loading may assign the original bytes (as the Binary getter does first).
+                ForceLoadLazyImage();
+            }
+
+            if (_binary != null && !IsDirty)
+            {
+                return GetImageFormat();
+            }
+
+            return _streamedFromTiff ? ImageFormat.Tiff : ImageFormat.Bmp;
+        }
+
+        /// <summary>
+        /// A starting capacity for the stream the default (32-bit BMP) encoder writes into, so it does not grow by
+        /// doubling through a buffer about 1.2x its final size: 4 bytes a pixel plus room for the headers. Falls back
+        /// to the default when the image is too large for one array.
+        /// </summary>
+        private int EstimateDefaultEncodedCapacity()
+        {
+            Image image = GetFirstInternalImage();
+            long estimate = (long)image.Width * image.Height * 4 + 1024;
+            return estimate <= int.MaxValue / 2 ? (int)estimate : 0;
         }
 
         private int _isDirty;
@@ -381,7 +417,12 @@ namespace IronSoftware.Drawing
 
             //this Check if _lazyImage is not loaded which mean we didn't touch anything and the output format is the same then we should just return the original data
 
-            var isSameFormat = (format is ImageFormat.Default or ImageFormat.RawFormat) || (GetImageFormat() == format);
+            // GetImageFormat() reads Binary, and for a bitmap with no original bytes (one cast from a decoded
+            // ImageSharp image, e.g. PdfDocument.ToBitmap's pages) or a dirty one, reading Binary encodes the whole
+            // image with the default (32-bit BMP) encoder just to sniff its header: about 3x the raw pixel size in
+            // managed allocations, discarded straight after (IronUniversalBenchmarks#643). The format Binary would
+            // have is known without encoding, so ask for it that way.
+            var isSameFormat = (format is ImageFormat.Default or ImageFormat.RawFormat) || (GetBinaryFormatWithoutEncoding() == format);
             var isCompressNeeded = (format is ImageFormat.Default or ImageFormat.Webp or ImageFormat.Jpeg) && lossy != 100;
 
             if (!IsDirty && isSameFormat && !isCompressNeeded)
