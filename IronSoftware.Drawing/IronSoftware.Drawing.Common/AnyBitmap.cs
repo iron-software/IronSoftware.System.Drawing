@@ -148,10 +148,15 @@ namespace IronSoftware.Drawing
         }
 
         /// <summary>
-        /// The <see cref="ImageFormat"/> that <see cref="Binary"/> holds, or would hold once read, without encoding
-        /// anything. When the original bytes are held and still in sync, their header is sniffed (as
-        /// <see cref="GetImageFormat()"/> does). Otherwise reading <see cref="Binary"/> would re-encode the image with
-        /// the default encoder: multi-page TIFF for a bitmap streamed from a TIFF file, else 32-bit BMP.
+        /// The <see cref="ImageFormat"/> that <see cref="Binary"/> holds, or would hold once read, with the same
+        /// effects as <see cref="GetImageFormat()"/> except one: a bitmap that holds no encoded bytes and was not
+        /// changed (one cast from a decoded ImageSharp image, or one streamed by <see cref="FromTiffFile"/>) is not
+        /// encoded just to learn the format, because reading <see cref="Binary"/> would encode it with the default
+        /// encoder: multi-page TIFF for a bitmap streamed from a TIFF file, else 32-bit BMP.
+        /// <para>Every other bitmap goes through <see cref="GetImageFormat()"/> as before: one that holds its original
+        /// bytes sniffs them; a changed one re-encodes and caches <see cref="Binary"/> and clears
+        /// <see cref="IsDirty"/>, which <see cref="ExportStream"/> relies on to pass the fresh bytes through; and a
+        /// disposed one throws the same exception as before.</para>
         /// </summary>
         private ImageFormat GetBinaryFormatWithoutEncoding()
         {
@@ -161,12 +166,25 @@ namespace IronSoftware.Drawing
                 ForceLoadLazyImage();
             }
 
-            if (_binary != null && !IsDirty)
+            if (_binary != null || IsDirty || _lazyImage == null)
             {
                 return GetImageFormat();
             }
 
-            return _streamedFromTiff ? ImageFormat.Tiff : ImageFormat.Bmp;
+            // Encoding the images threw ObjectDisposedException outside ExportStream's try block when their owner had
+            // disposed them (a cast image is shared with the caller). Keep that exception without encoding.
+            if (_streamedFromTiff)
+            {
+                foreach (Image image in _lazyImage.Value ?? [])
+                {
+                    _ = image.Frames.Count;
+                }
+
+                return ImageFormat.Tiff;
+            }
+
+            _ = GetFirstInternalImage().Frames.Count;
+            return ImageFormat.Bmp;
         }
 
         /// <summary>
@@ -421,7 +439,8 @@ namespace IronSoftware.Drawing
             // ImageSharp image, e.g. PdfDocument.ToBitmap's pages) or a dirty one, reading Binary encodes the whole
             // image with the default (32-bit BMP) encoder just to sniff its header: about 3x the raw pixel size in
             // managed allocations, discarded straight after (IronUniversalBenchmarks#643). The format Binary would
-            // have is known without encoding, so ask for it that way.
+            // have is known without encoding, so ask for it that way. A changed bitmap still reads Binary here, as
+            // before, so an explicit format that matches the refreshed bytes passes them through.
             var isSameFormat = (format is ImageFormat.Default or ImageFormat.RawFormat) || (GetBinaryFormatWithoutEncoding() == format);
             var isCompressNeeded = (format is ImageFormat.Default or ImageFormat.Webp or ImageFormat.Jpeg) && lossy != 100;
 
