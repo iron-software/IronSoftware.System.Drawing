@@ -63,17 +63,22 @@ namespace IronSoftware.Drawing.SkiaEngine
             // Reject oversized images before any native decode, using the size of the buffer that will be decoded into.
             PixelBuffer.Validate(width, height, sixteenBit ? 8 : 4);
 
+            // SkiaSharp returns the rows it could read from data that ends early (SKCodecResult.IncompleteInput).
+            // ImageSharp 2.x, which this build replaces, rejects a truncated PNG but decodes truncated JPEG, GIF, WebP
+            // and BMP partially, so only PNG treats incomplete data as an error.
+            bool rejectIncomplete = format is PngFormat;
+
             if (sixteenBit)
             {
                 List<Rgba64[]> frames;
                 try
                 {
-                    frames = DecodeFrames<Rgba64>(codec, width, height, frameCount, frameInfo, SKColorType.Rgba16161616);
+                    frames = DecodeFrames<Rgba64>(codec, width, height, frameCount, frameInfo, SKColorType.Rgba16161616, rejectIncomplete);
                 }
                 catch (InvalidConversionException)
                 {
                     // Some codecs cannot convert straight to 16-bit integer RGBA; go through half floats instead.
-                    frames = DecodeFrames<ulong>(codec, width, height, frameCount, frameInfo, SKColorType.RgbaF16).Select(HalfToRgba64).ToList();
+                    frames = DecodeFrames<ulong>(codec, width, height, frameCount, frameInfo, SKColorType.RgbaF16, rejectIncomplete).Select(HalfToRgba64).ToList();
                 }
                 return kind switch
                 {
@@ -84,7 +89,7 @@ namespace IronSoftware.Drawing.SkiaEngine
                 };
             }
 
-            List<Rgba32[]> frames8 = DecodeFrames<Rgba32>(codec, width, height, frameCount, frameInfo, SKColorType.Rgba8888);
+            List<Rgba32[]> frames8 = DecodeFrames<Rgba32>(codec, width, height, frameCount, frameInfo, SKColorType.Rgba8888, rejectIncomplete);
             return kind switch
             {
                 PixelKind.Rgb24 => Build<Rgb24>(width, height, frames8, metadata),
@@ -119,7 +124,8 @@ namespace IronSoftware.Drawing.SkiaEngine
             };
         }
 
-        private static List<T[]> DecodeFrames<T>(SKCodec codec, int width, int height, int frameCount, SKCodecFrameInfo[] frameInfo, SKColorType colorType)
+        private static List<T[]> DecodeFrames<T>(SKCodec codec, int width, int height, int frameCount, SKCodecFrameInfo[] frameInfo, SKColorType colorType,
+            bool rejectIncomplete)
             where T : unmanaged
         {
             var info = new SKImageInfo(width, height, colorType, SKAlphaType.Unpremul);
@@ -143,7 +149,7 @@ namespace IronSoftware.Drawing.SkiaEngine
                         throw new InvalidConversionException();
                     }
 
-                    if (result != SKCodecResult.Success && result != SKCodecResult.IncompleteInput)
+                    if (result != SKCodecResult.Success && (result != SKCodecResult.IncompleteInput || rejectIncomplete))
                     {
                         throw new NotSupportedException($"Image cannot be loaded. Decoding failed: {result}.");
                     }

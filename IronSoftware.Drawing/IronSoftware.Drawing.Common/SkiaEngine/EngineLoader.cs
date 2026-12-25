@@ -1,4 +1,6 @@
 #if NETFRAMEWORK
+using System;
+
 namespace IronSoftware.Drawing.SkiaEngine
 {
     /// <summary>
@@ -9,9 +11,29 @@ namespace IronSoftware.Drawing.SkiaEngine
     /// </summary>
     internal static class EngineLoader
     {
-        public static Image Load(byte[] data) => Image.Load(data);
+        public static Image Load(byte[] data)
+        {
+            try
+            {
+                return Image.Load(data);
+            }
+            catch (Exception e) when (AnyBitmap.IsSkiaSharpNativeMissing(e))
+            {
+                throw AnyBitmap.SkiaSharpNativeMissing(e);
+            }
+        }
 
-        public static Image<TPixel> Load<TPixel>(byte[] data) where TPixel : unmanaged, IPixel<TPixel> => Image.Load<TPixel>(data);
+        public static Image<TPixel> Load<TPixel>(byte[] data) where TPixel : unmanaged, IPixel<TPixel>
+        {
+            try
+            {
+                return Image.Load<TPixel>(data);
+            }
+            catch (Exception e) when (AnyBitmap.IsSkiaSharpNativeMissing(e))
+            {
+                throw AnyBitmap.SkiaSharpNativeMissing(e);
+            }
+        }
     }
 }
 #endif
